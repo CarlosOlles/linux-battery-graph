@@ -6,3 +6,20 @@ build-backend = "setuptools.build_meta"
 name = "battery-graph"
 version = "0.1.0"
 requires-python = ">=3.9"
+dependencies = [
+    "matplotlib",
+    "PyQt5",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest",
+    "pytest-cov",
+]
+
+[project.scripts]
+battery-collect = "battery_graph.collector.__main__:main"
+battery-graph = "battery_graph.visualizer.__main__:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
