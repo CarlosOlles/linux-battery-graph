@@ -1,18 +1,23 @@
 import importlib.resources
+import json
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 from battery_graph.config import Config
+from battery_graph.visualizer.loader import DataLoader
 
 
 class BatteryRequestHandler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         parsed = urlparse(self.path)
         path = parsed.path
+        query = parse_qs(parsed.query)
 
         if path == "/":
             self._serve_index()
+        elif path == "/data":
+            self._serve_data(query)
         else:
             self.send_response(404)
             self.end_headers()
@@ -25,6 +30,36 @@ class BatteryRequestHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(content)
 
+    def _serve_data(self, query: dict) -> None:
+        config: Config = self.server.config
+        if "hours" in query:
+            try:
+                hours = int(query["hours"][0])
+            except (ValueError, IndexError):
+                hours = config.default_hours
+        else:
+            hours = config.default_hours
+
+        records = self.server.data_loader.load(hours)
+        payload = {
+            "records": [
+                {
+                    "timestamp": record.timestamp.isoformat(),
+                    "status": record.status,
+                    "capacity": record.capacity,
+                }
+                for record in records
+            ],
+            "threshold": config.low_battery_threshold,
+        }
+        body = json.dumps(payload).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.end_headers()
+        self.wfile.write(body)
+
     def log_message(self, format: str, *args: object) -> None:
         pass
 
@@ -35,6 +70,7 @@ class BatteryHTTPServer(ThreadingHTTPServer):
 
 def start_server(config: Config, stop_event: threading.Event) -> tuple[BatteryHTTPServer, int]:
     server = BatteryHTTPServer(("localhost", 0), BatteryRequestHandler)
+    server.data_loader = DataLoader(config.storage_path)
     server.config = config
     server.stop_event = stop_event
 
