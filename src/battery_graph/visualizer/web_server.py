@@ -18,6 +18,8 @@ class BatteryRequestHandler(BaseHTTPRequestHandler):
             self._serve_index()
         elif path == "/data":
             self._serve_data(query)
+        elif path == "/shutdown":
+            self._serve_shutdown()
         else:
             self.send_response(404)
             self.end_headers()
@@ -59,6 +61,11 @@ class BatteryRequestHandler(BaseHTTPRequestHandler):
         self.send_header("Access-Control-Allow-Origin", "*")
         self.end_headers()
         self.wfile.write(body)
+
+    def _serve_shutdown(self) -> None:
+        self.send_response(200)
+        self.end_headers()
+        self.server.stop_event.set()
 
     def log_message(self, format: str, *args: object) -> None:
         pass
