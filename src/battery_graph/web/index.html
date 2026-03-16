@@ -9,6 +9,83 @@
 </head>
 <body>
   <h1>Battery Monitor</h1>
-  <canvas id="battery-chart" width="800" height="400"></canvas>
+  <canvas id="battery-chart"></canvas>
+
+  <script>
+    const COLOR_CHARGING    = '#4ade80';
+    const COLOR_DISCHARGING = '#facc15';
+    const COLOR_LOW         = '#ef4444';
+
+    let chart = null;
+    let threshold = 30;
+
+    const canvasEl = document.getElementById('battery-chart');
+    const ctx2d    = canvasEl.getContext('2d');
+
+    function segmentColor(status, capacity, threshold) {
+      if (capacity < threshold) return COLOR_LOW;
+      return status === 'Charging' ? COLOR_CHARGING : COLOR_DISCHARGING;
+    }
+
+    function buildDatasets(records, threshold) {
+      if (!records.length) return [];
+
+      const segments = [];
+      let current = null;
+
+      for (const rec of records) {
+        const color = segmentColor(rec.status, rec.capacity, threshold);
+        const ts    = new Date(rec.timestamp);
+
+        if (!current || current.color !== color) {
+          if (current) segments.push(current);
+          current = { color, points: [] };
+        }
+        current.points.push({ x: ts, y: rec.capacity });
+      }
+      if (current) segments.push(current);
+
+      return segments.map(seg => ({
+        data:        seg.points,
+        borderColor: seg.color,
+        borderWidth: 2,
+        pointRadius: 0,
+        spanGaps:    false,
+        parsing:     false,
+      }));
+    }
+
+    async function loadData() {
+      const res     = await fetch('/data?hours=24');
+      const json    = await res.json();
+      threshold     = json.threshold ?? 30;
+      const records = json.records   ?? [];
+
+      const datasets = buildDatasets(records, threshold);
+
+      const config = {
+        type: 'line',
+        data: { datasets },
+        options: {
+          responsive: true,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { type: 'time' },
+            y: { min: 0, max: 100 },
+          },
+        },
+      };
+
+      if (chart) {
+        chart.data    = config.data;
+        chart.options = config.options;
+        chart.update('none');
+      } else {
+        chart = new Chart(ctx2d, config);
+      }
+    }
+
+    loadData();
+  </script>
 </body>
 </html>
