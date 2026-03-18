@@ -7,7 +7,11 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
   <style>
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
 
     html, body {
       width: 100%;
@@ -35,7 +39,13 @@
       gap: 16px;
     }
 
-    h1 { font-size: 1.4rem; font-weight: 600; color: #f1f5f9; flex-shrink: 0; }
+    h1 {
+      font-size: 1.4rem;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      color: #f1f5f9;
+      flex-shrink: 0;
+    }
 
     #time-selector {
       display: flex;
@@ -55,10 +65,17 @@
       border-radius: 6px;
       cursor: pointer;
       transition: background 0.15s, color 0.15s;
+      letter-spacing: 0.03em;
     }
 
-    #time-selector button:hover { color: #e2e8f0; }
-    #time-selector button.active { background: rgba(255,255,255,0.12); color: #f1f5f9; }
+    #time-selector button:hover {
+      color: #e2e8f0;
+    }
+
+    #time-selector button.active {
+      background: rgba(255,255,255,0.12);
+      color: #f1f5f9;
+    }
 
     #status-badge {
       display: none;
@@ -68,15 +85,54 @@
       border-radius: 999px;
       font-size: 0.875rem;
       font-weight: 600;
+      letter-spacing: 0.01em;
       color: #0f1117;
       transition: background 0.3s ease;
       flex-shrink: 0;
     }
 
-    #status-badge.visible { display: flex; }
+    #status-badge.visible {
+      display: flex;
+    }
 
-    #chart-wrapper { flex: 1; position: relative; min-height: 0; }
-    canvas { width: 100% !important; height: 100% !important; }
+    #chart-wrapper {
+      flex: 1;
+      position: relative;
+      min-height: 0;
+    }
+
+    canvas {
+      width: 100% !important;
+      height: 100% !important;
+    }
+
+    #empty-state {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100%;
+      gap: 12px;
+      color: #94a3b8;
+    }
+
+    #empty-state.visible {
+      display: flex;
+    }
+
+    #empty-state svg {
+      opacity: 0.35;
+    }
+
+    #empty-state p {
+      font-size: 1rem;
+      font-weight: 500;
+    }
+
+    #empty-state span {
+      font-size: 0.8rem;
+      opacity: 0.6;
+    }
 
     footer {
       flex-shrink: 0;
@@ -84,6 +140,17 @@
       font-size: 0.72rem;
       color: #475569;
       text-align: right;
+    }
+
+    #refresh-indicator {
+      display: inline-block;
+      margin-left: 6px;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+    }
+
+    #refresh-indicator.active {
+      opacity: 1;
     }
   </style>
 </head>
@@ -94,17 +161,35 @@
       <div id="time-selector"></div>
       <div id="status-badge"></div>
     </header>
+
     <div id="chart-wrapper">
       <canvas id="battery-chart"></canvas>
+      <div id="empty-state">
+        <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+          <rect x="2" y="7" width="18" height="10" rx="2"/>
+          <path d="M22 11v2"/>
+          <line x1="7" y1="12" x2="11" y2="12"/>
+        </svg>
+        <p>No battery data available</p>
+        <span>Data will appear once the monitor starts collecting readings</span>
+      </div>
     </div>
-    <footer>Auto-refreshes every 60 seconds</footer>
+
+    <footer>
+      Auto-refreshes every 60 seconds
+      <span id="refresh-indicator">&#x21bb;</span>
+    </footer>
   </div>
 
   <script>
+    // ── Constants ──────────────────────────────────────────────────────────────
     const COLOR_CHARGING    = '#4ade80';
     const COLOR_DISCHARGING = '#facc15';
     const COLOR_LOW         = '#ef4444';
+    const COLOR_OFFLINE     = '#475569';
+    const GAP_THRESHOLD_MS  = 5 * 60 * 1000; // 5 minutes
 
+    // ── Time window options ────────────────────────────────────────────────────
     const TIME_OPTIONS = [
       { label: '1H',  hours: 1 },
       { label: '12H', hours: 12 },
@@ -115,9 +200,8 @@
     ];
 
     let hours = 24;
-    let chart = null;
-    let threshold = 30;
 
+    // ── Build time selector ────────────────────────────────────────────────────
     const selectorEl = document.getElementById('time-selector');
     TIME_OPTIONS.forEach(opt => {
       const btn = document.createElement('button');
@@ -133,15 +217,13 @@
       selectorEl.appendChild(btn);
     });
 
-    const canvasEl = document.getElementById('battery-chart');
-    const ctx2d    = canvasEl.getContext('2d');
-    const badgeEl  = document.getElementById('status-badge');
-
+    // ── Colour helper ──────────────────────────────────────────────────────────
     function segmentColor(status, capacity, threshold) {
       if (capacity < threshold) return COLOR_LOW;
       return status === 'Charging' ? COLOR_CHARGING : COLOR_DISCHARGING;
     }
 
+    // ── Gradient factory ───────────────────────────────────────────────────────
     function makeGradient(ctx, canvas, color) {
       const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
       const r = parseInt(color.slice(1, 3), 16);
@@ -153,8 +235,120 @@
       return grad;
     }
 
+    // ── Build datasets, inserting grey offline segments across gaps ───────────
+    function buildDatasets(records, threshold, canvasEl, ctx2d) {
+      if (!records.length) return [];
+
+      const segments = [];
+      let current = null;
+
+      for (let i = 0; i < records.length; i++) {
+        const rec   = records[i];
+        const color = segmentColor(rec.status, rec.capacity, threshold);
+        const ts    = new Date(rec.timestamp);
+
+        if (i > 0) {
+          const prev   = records[i - 1];
+          const prevTs = new Date(prev.timestamp);
+          const gapMs  = ts - prevTs;
+
+          if (gapMs > GAP_THRESHOLD_MS) {
+            // Close current segment
+            if (current) segments.push(current);
+
+            // Grey dashed bridge across the offline gap
+            segments.push({
+              color:   COLOR_OFFLINE,
+              offline: true,
+              points:  [
+                { x: prevTs, y: prev.capacity },
+                { x: ts,     y: rec.capacity  },
+              ],
+            });
+            current = null;
+          }
+        }
+
+        if (!current || current.color !== color) {
+          const newSeg = { color, offline: false, points: [] };
+          if (current && current.points.length > 0) {
+            const lastPt = current.points[current.points.length - 1];
+            if (lastPt && lastPt.y !== null) {
+              newSeg.points.push({ ...lastPt });
+            }
+            segments.push(current);
+          }
+          current = newSeg;
+        }
+
+        current.points.push({ x: ts, y: rec.capacity });
+      }
+      if (current) segments.push(current);
+
+      return segments.map((seg) => {
+        const isOffline = seg.offline;
+        const grad = isOffline ? 'transparent' : makeGradient(ctx2d, canvasEl, seg.color);
+        return {
+          data:                      seg.points,
+          borderColor:               seg.color,
+          backgroundColor:           grad,
+          borderWidth:               isOffline ? 1.5 : 2.5,
+          borderDash:                isOffline ? [5, 5] : [],
+          tension:                   isOffline ? 0 : 0.4,
+          fill:                      !isOffline,
+          pointRadius:               0,
+          pointHoverRadius:          isOffline ? 0 : 6,
+          pointHoverBackgroundColor: seg.color,
+          pointHoverBorderColor:     '#0f1117',
+          pointHoverBorderWidth:     2,
+          spanGaps:                  false,
+          clip:                      false,
+          parsing:                   false,
+        };
+      });
+    }
+
+    // ── Format tick labels ─────────────────────────────────────────────────────
+    function tickHour(value) {
+      return new Date(value).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    }
+
+    function tickDay(value) {
+      return new Date(value).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    }
+
+    // Closes over the module-scoped `hours` variable (read at call time, not at definition time)
+    function tickWeek(value) {
+      if (hours === 720) {
+        return new Date(value).toLocaleDateString([], { month: 'short', day: 'numeric' });
+      }
+      return new Date(value).toLocaleDateString([], { weekday: 'short', day: 'numeric' });
+    }
+
+    const AXIS_CONFIG = {
+        1: { unit: 'hour',   stepSize: 1,  autoSkip: true,  maxTicksLimit: 8,  callback: tickHour },
+       12: { unit: 'hour',   stepSize: 2,  autoSkip: true,  maxTicksLimit: 8,  callback: tickHour },
+       24: { unit: 'hour',   stepSize: 4,  autoSkip: true,  maxTicksLimit: 8,  callback: tickDay  },
+      168: { unit: 'day',    stepSize: 1,  autoSkip: false, maxTicksLimit: 10, callback: tickWeek },
+      360: { unit: 'day',    stepSize: 2,  autoSkip: false, maxTicksLimit: 10, callback: tickWeek },
+      720: { unit: 'day',    stepSize: 5,  autoSkip: false, maxTicksLimit: 10, callback: tickWeek },
+    };
+
+    // ── Chart instance ─────────────────────────────────────────────────────────
+    let chart     = null;
+    let threshold = 30;
+
+    const canvasEl  = document.getElementById('battery-chart');
+    const ctx2d     = canvasEl.getContext('2d');
+    const emptyEl   = document.getElementById('empty-state');
+    const badgeEl   = document.getElementById('status-badge');
+    const refreshEl = document.getElementById('refresh-indicator');
+
     function updateStatusBadge(records) {
-      if (!records.length) { badgeEl.classList.remove('visible'); return; }
+      if (!records.length) {
+        badgeEl.classList.remove('visible');
+        return;
+      }
       const last  = records[records.length - 1];
       const color = segmentColor(last.status, last.capacity, threshold);
       badgeEl.style.background = color;
@@ -162,116 +356,140 @@
       badgeEl.classList.add('visible');
     }
 
-    function buildDatasets(records, threshold) {
-      if (!records.length) return [];
+    function renderChart(records) {
+      const cfg = AXIS_CONFIG[hours] ?? AXIS_CONFIG[24];
+      const datasets = buildDatasets(records, threshold, canvasEl, ctx2d);
 
-      const segments = [];
-      let current = null;
-
-      for (const rec of records) {
-        const color = segmentColor(rec.status, rec.capacity, threshold);
-        const ts    = new Date(rec.timestamp);
-
-        if (!current || current.color !== color) {
-          if (current) segments.push(current);
-          current = { color, points: [] };
-        }
-        current.points.push({ x: ts, y: rec.capacity });
-      }
-      if (current) segments.push(current);
-
-      return segments.map(seg => ({
-        data:                      seg.points,
-        borderColor:               seg.color,
-        backgroundColor:           makeGradient(ctx2d, canvasEl, seg.color),
-        borderWidth:               2.5,
-        tension:                   0.4,
-        fill:                      true,
-        pointRadius:               0,
-        pointHoverRadius:          6,
-        pointHoverBackgroundColor: seg.color,
-        pointHoverBorderColor:     '#0f1117',
-        pointHoverBorderWidth:     2,
-        spanGaps:                  false,
-        parsing:                   false,
-      }));
-    }
-
-    async function loadData() {
-      try {
-        const res     = await fetch(`/data?hours=${hours}`);
-        const json    = await res.json();
-        threshold     = json.threshold ?? 30;
-        const records = json.records   ?? [];
-        window.__records__ = records;
-
-        updateStatusBadge(records);
-        const datasets = buildDatasets(records, threshold);
-
-        const cfg = {
-          type: 'line',
-          data: { datasets },
-          options: {
-            responsive:          true,
-            maintainAspectRatio: false,
-            animation: { duration: chart ? 0 : 1200, easing: 'easeInOutCubic' },
-            interaction: { mode: 'index', intersect: false },
-            plugins: {
-              legend: { display: false },
-              tooltip: {
-                backgroundColor: 'rgba(15, 17, 23, 0.92)',
-                borderColor:     'rgba(255,255,255,0.1)',
-                borderWidth:     1,
-                titleColor:      '#94a3b8',
-                bodyColor:       '#f1f5f9',
-                padding:         10,
-                displayColors:   false,
-                callbacks: {
-                  title(items) {
-                    if (!items.length) return '';
-                    const d = new Date(items[0].parsed.x);
-                    return d.toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-                  },
-                  label(item) {
-                    if (item.parsed.y === null) return null;
-                    const ts  = new Date(item.parsed.x).getTime();
-                    const rec = window.__records__.find(r => Math.abs(new Date(r.timestamp).getTime() - ts) < 1000);
-                    const status = rec ? rec.status : '';
-                    return `${item.parsed.y}%  ·  ${status}`;
-                  },
-                  filter(item) { return item.parsed.y !== null; },
+      const chartConfig = {
+        type: 'line',
+        data: { datasets },
+        options: {
+          responsive:          true,
+          maintainAspectRatio: false,
+          animation: {
+            duration: chart ? 0 : 1200,
+            easing:   'easeInOutCubic',
+          },
+          interaction: {
+            mode:      'index',
+            intersect: false,
+          },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor:   'rgba(15, 17, 23, 0.92)',
+              borderColor:       'rgba(255,255,255,0.1)',
+              borderWidth:       1,
+              titleColor:        '#94a3b8',
+              bodyColor:         '#f1f5f9',
+              padding:           10,
+              displayColors:     false,
+              callbacks: {
+                title(items) {
+                  if (!items.length) return '';
+                  const d = new Date(items[0].parsed.x);
+                  return d.toLocaleString([], {
+                    weekday: 'short',
+                    month:   'short',
+                    day:     'numeric',
+                    hour:    '2-digit',
+                    minute:  '2-digit',
+                  });
+                },
+                label(item) {
+                  if (item.parsed.y === null) return null;
+                  const ts  = new Date(item.parsed.x).getTime();
+                  const rec = window.__records__.find(
+                    r => Math.abs(new Date(r.timestamp).getTime() - ts) < 1000
+                  );
+                  const status = rec ? rec.status : '';
+                  return `${item.parsed.y}%  ·  ${status}`;
+                },
+                filter(item) {
+                  return item.parsed.y !== null;
                 },
               },
             },
-            scales: {
-              x: {
-                type:  'time',
-                grid:  { color: 'rgba(255,255,255,0.06)' },
-                ticks: { color: '#64748b' },
+          },
+          scales: {
+            x: {
+              type:    'time',
+              time:    { tooltipFormat: 'PPpp', unit: cfg.unit, stepSize: cfg.stepSize },
+              grid:    { color: 'rgba(255,255,255,0.06)', drawBorder: false },
+              border:  { display: false },
+              ticks: {
+                color:         '#64748b',
+                maxRotation:   0,
+                autoSkip:      cfg.autoSkip,
+                maxTicksLimit: cfg.maxTicksLimit,
+                callback:      cfg.callback,
+                font:          { size: 11, family: 'system-ui, -apple-system, sans-serif' },
               },
-              y: {
-                min: 0, max: 100,
-                grid:  { color: 'rgba(255,255,255,0.07)' },
-                ticks: { color: '#64748b', callback: v => `${v}%` },
+            },
+            y: {
+              min:  0,
+              max:  100,
+              grid: { color: 'rgba(255,255,255,0.07)', drawBorder: false },
+              border: { display: false },
+              ticks: {
+                color:    '#64748b',
+                stepSize: 20,
+                callback: v => `${v}%`,
+                font:     { size: 11, family: 'system-ui, -apple-system, sans-serif' },
               },
             },
           },
-        };
+        },
+      };
 
-        if (chart) {
-          chart.data    = cfg.data;
-          chart.options = cfg.options;
-          chart.update('none');
-        } else {
-          chart = new Chart(ctx2d, cfg);
-        }
-      } catch (err) {
-        console.error('Failed to load battery data:', err);
+      if (chart) {
+        chart.data    = chartConfig.data;
+        chart.options = chartConfig.options;
+        chart.update('none');
+      } else {
+        chart = new Chart(ctx2d, chartConfig);
       }
     }
 
+    // ── Fetch & render ─────────────────────────────────────────────────────────
+    async function loadData() {
+      refreshEl.classList.add('active');
+      try {
+        const res  = await fetch(`/data?hours=${hours}`);
+        const json = await res.json();
+
+        threshold          = json.threshold ?? 30;
+        const records      = json.records   ?? [];
+        window.__records__ = records;
+
+        if (!records.length) {
+          emptyEl.classList.add('visible');
+          canvasEl.style.display = 'none';
+          badgeEl.classList.remove('visible');
+          return;
+        }
+
+        emptyEl.classList.remove('visible');
+        canvasEl.style.display = '';
+
+        updateStatusBadge(records);
+        renderChart(records);
+
+      } catch (err) {
+        console.error('Failed to load battery data:', err);
+      } finally {
+        refreshEl.classList.remove('active');
+      }
+    }
+
+    // ── Boot ───────────────────────────────────────────────────────────────────
     loadData();
     setInterval(loadData, 60_000);
+
+    // ── Shutdown beacon ────────────────────────────────────────────────────────
+    window.addEventListener('pagehide', () => {
+      navigator.sendBeacon('/shutdown');
+    });
   </script>
 </body>
 </html>
