@@ -32,9 +32,10 @@
       justify-content: space-between;
       margin-bottom: 20px;
       flex-shrink: 0;
+      gap: 16px;
     }
 
-    h1 { font-size: 1.4rem; font-weight: 600; color: #f1f5f9; }
+    h1 { font-size: 1.4rem; font-weight: 600; color: #f1f5f9; flex-shrink: 0; }
 
     #time-selector {
       display: flex;
@@ -59,6 +60,21 @@
     #time-selector button:hover { color: #e2e8f0; }
     #time-selector button.active { background: rgba(255,255,255,0.12); color: #f1f5f9; }
 
+    #status-badge {
+      display: none;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: #0f1117;
+      transition: background 0.3s ease;
+      flex-shrink: 0;
+    }
+
+    #status-badge.visible { display: flex; }
+
     #chart-wrapper { flex: 1; position: relative; min-height: 0; }
     canvas { width: 100% !important; height: 100% !important; }
 
@@ -76,6 +92,7 @@
     <header>
       <h1>Battery Monitor</h1>
       <div id="time-selector"></div>
+      <div id="status-badge"></div>
     </header>
     <div id="chart-wrapper">
       <canvas id="battery-chart"></canvas>
@@ -118,6 +135,7 @@
 
     const canvasEl = document.getElementById('battery-chart');
     const ctx2d    = canvasEl.getContext('2d');
+    const badgeEl  = document.getElementById('status-badge');
 
     function segmentColor(status, capacity, threshold) {
       if (capacity < threshold) return COLOR_LOW;
@@ -133,6 +151,15 @@
       grad.addColorStop(0.6, `rgba(${r},${g},${b},0.08)`);
       grad.addColorStop(1,   `rgba(${r},${g},${b},0)`);
       return grad;
+    }
+
+    function updateStatusBadge(records) {
+      if (!records.length) { badgeEl.classList.remove('visible'); return; }
+      const last  = records[records.length - 1];
+      const color = segmentColor(last.status, last.capacity, threshold);
+      badgeEl.style.background = color;
+      badgeEl.textContent      = `${last.capacity}% · ${last.status}`;
+      badgeEl.classList.add('visible');
     }
 
     function buildDatasets(records, threshold) {
@@ -154,15 +181,19 @@
       if (current) segments.push(current);
 
       return segments.map(seg => ({
-        data:            seg.points,
-        borderColor:     seg.color,
-        backgroundColor: makeGradient(ctx2d, canvasEl, seg.color),
-        borderWidth:     2.5,
-        tension:         0.4,
-        fill:            true,
-        pointRadius:     0,
-        spanGaps:        false,
-        parsing:         false,
+        data:                      seg.points,
+        borderColor:               seg.color,
+        backgroundColor:           makeGradient(ctx2d, canvasEl, seg.color),
+        borderWidth:               2.5,
+        tension:                   0.4,
+        fill:                      true,
+        pointRadius:               0,
+        pointHoverRadius:          6,
+        pointHoverBackgroundColor: seg.color,
+        pointHoverBorderColor:     '#0f1117',
+        pointHoverBorderWidth:     2,
+        spanGaps:                  false,
+        parsing:                   false,
       }));
     }
 
@@ -172,7 +203,9 @@
         const json    = await res.json();
         threshold     = json.threshold ?? 30;
         const records = json.records   ?? [];
+        window.__records__ = records;
 
+        updateStatusBadge(records);
         const datasets = buildDatasets(records, threshold);
 
         const cfg = {
@@ -182,7 +215,34 @@
             responsive:          true,
             maintainAspectRatio: false,
             animation: { duration: chart ? 0 : 1200, easing: 'easeInOutCubic' },
-            plugins: { legend: { display: false } },
+            interaction: { mode: 'index', intersect: false },
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                backgroundColor: 'rgba(15, 17, 23, 0.92)',
+                borderColor:     'rgba(255,255,255,0.1)',
+                borderWidth:     1,
+                titleColor:      '#94a3b8',
+                bodyColor:       '#f1f5f9',
+                padding:         10,
+                displayColors:   false,
+                callbacks: {
+                  title(items) {
+                    if (!items.length) return '';
+                    const d = new Date(items[0].parsed.x);
+                    return d.toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+                  },
+                  label(item) {
+                    if (item.parsed.y === null) return null;
+                    const ts  = new Date(item.parsed.x).getTime();
+                    const rec = window.__records__.find(r => Math.abs(new Date(r.timestamp).getTime() - ts) < 1000);
+                    const status = rec ? rec.status : '';
+                    return `${item.parsed.y}%  ·  ${status}`;
+                  },
+                  filter(item) { return item.parsed.y !== null; },
+                },
+              },
+            },
             scales: {
               x: {
                 type:  'time',
