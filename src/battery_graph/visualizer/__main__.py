@@ -17,7 +17,23 @@ def main() -> None:
         sys.exit(1)
 
     parser = argparse.ArgumentParser(description="Display battery level history as a graph")
-    parser.parse_args()
+    parser.add_argument(
+        "--no-web",
+        action="store_true",
+        help="Use the matplotlib renderer instead of the web-based graph (for headless/CI environments)",
+    )
+    args = parser.parse_args()
+
+    if args.no_web:
+        # Original matplotlib path
+        loader = DataLoader(config.storage_path)
+        records = loader.load(config.default_hours)
+        if not records:
+            print(f"No battery data found for the last {config.default_hours} hours.", file=sys.stderr)
+            sys.exit(1)
+        renderer = GraphRenderer(config)
+        renderer.render(records)
+        return
 
     # Web mode
     stop_event = threading.Event()
