@@ -1,4 +1,5 @@
 import sys
+import warnings
 from datetime import datetime
 
 import matplotlib.dates as mdates
@@ -28,6 +29,13 @@ class GraphRenderer:
         self._gap_threshold_seconds = gap_threshold_seconds
 
     def render(self, records: list[BatteryRecord]) -> None:
+        warnings.warn(
+            "GraphRenderer is deprecated and will be removed in a future version. "
+            "Use the web-based renderer instead (the default). "
+            "Pass --no-web only for headless/CI environments.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
         if not records:
             print("No battery data available to display.", file=sys.stderr)
             return
