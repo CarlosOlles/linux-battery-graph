@@ -19,9 +19,15 @@ Method: `git log --all -p` searched for API keys, tokens, passwords, private key
 
 Every file ever added is still present in the tree (34 paths); no file was deleted or renamed in history, so nothing is hidden in old commits.
 
-Commit authorship: 35 of the 36 commits use a work email address as the author; the latest commit uses a personal address. This is reported for the owner's decision and has not been changed.
+Commit authorship: 35 of the 36 commits used a work email address as author and committer; the latest commit used the owner's personal address.
 
-**History rewrite: not needed.**
+**History rewrite: done at the owner's request.** It was limited to the authorship of those 35 commits, which now name the owner's personal identity. The steps:
+
+1. A `git bundle` of all refs was saved outside the repository as a backup.
+2. `git -c core.autocrlf=false filter-branch --env-filter` rewrote the author and committer name and email of the affected commits. Their dates, messages and contents were left unchanged.
+3. `git diff` between the old and the new HEAD is empty. A per-commit comparison confirmed that only the authorship changed.
+
+Every commit hash changed. Clones and forks made before the rewrite still hold the old history.
 
 ## 2. Third-party content
 
@@ -80,9 +86,18 @@ The GitHub repository description says it was "Made with Claude Code, using Agen
 
 ## 8. SonarCloud
 
-The project is not linked: `CarlosOlles_linux-battery-graph` does not exist in SonarCloud, and the author's organisation contains only `CarlosOlles_TimerGratis`. No `.sonarcloud.properties` file was added. `scripts/sonar-issues.cjs` does not apply either: it is for Node projects, and this one is Python.
+At the start of the audit the project was not linked. The owner then linked it as `CarlosOlles_linux-battery-graph` with automatic analysis. The first analysis (2026-12-11) found 4 open issues, all in the project's own code (none in third-party code or artifacts), no security hotspots and no duplication:
 
-## Other findings (not changed)
+| Severity | Rule | Location | Issue |
+| --- | --- | --- | --- |
+| Major (vulnerability) | `text:S8565` | `pyproject.toml` | No lock file or fully pinned dependency list |
+| Minor (code smell) | `javascript:S7773` | `src/battery_graph/web/index.html`, lines 229–231 | Use `Number.parseInt` instead of `parseInt` (3 issues) |
+
+`.sonarcloud.properties` was added. It excludes `docs/`, `tasks/` and Markdown files from the analysis, marks `tests/` as test code, and sets the Python version to 3.9. The issues have not been fixed yet. `scripts/sonar-issues.cjs` was not added, because the project is Python, not Node.
+
+## Other findings
+
+These are tracked as tasks 1–3 in the Tasks.md backlog (`tasks/board/`, plan in `tasks/plan.md`); none is fixed yet.
 
 - **Unprotected local endpoints.** `/data` answers with `Access-Control-Allow-Origin: *`, and `GET /shutdown` stops the server. Any web page open in the same browser could read the battery history or stop the server if it finds the random port. Impact is low, because the data is only battery levels and the server only listens on `localhost`, but the CORS header is not needed because the page is served from the same origin.
 - **Shutdown on tab close does not work** (see section 6). A `do_POST` handler for `/shutdown` would fix it.
@@ -96,7 +111,10 @@ The project is not linked: `CarlosOlles_linux-battery-graph` does not exist in S
 | `docs: move the original specification into docs/` | `docs/battery-monitoring-spec.md` |
 | `docs: rewrite README for the public repository` | `README.md` |
 | `docs: add public repository audit report` | This file |
+| `chore(tasks): bootstrap Tasks.md backlog with the audit's web fixes` | `tasks/`, `.gitignore` |
+| `chore(sonar): exclude documentation and backlog from SonarCloud analysis` | `.sonarcloud.properties` |
+| `docs: record audit follow-up decisions` | This file |
 
 Quality gate before each commit: `pytest`, 113 passed.
 
-Nothing was pushed and history was not rewritten.
+The author rewrite in section 1 was applied last, after every other commit. Publishing it needs a force push protected by `--force-with-lease`.
