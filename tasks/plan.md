@@ -67,3 +67,9 @@ The board is then available at <http://localhost:8095>. This command has not bee
 ## Open Questions
 
 - Should a page reload stop the server? Once `/shutdown` accepts POST, `pagehide` also fires on reload. Options: accept it and document that the page cannot be reloaded, or have the server wait a few seconds before stopping and cancel the shutdown if the page requests `/` or `/data` again.
+
+## SonarCloud tickets
+
+| Ticket | File | Issues | Status |
+| --- | --- | --- | --- |
+| [SQ-002](board/TODO/SQ-002-pyproject-toml.md) | `pyproject.toml` | 1 × text:S8565 | Blocked |
