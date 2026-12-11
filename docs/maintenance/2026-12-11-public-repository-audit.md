@@ -93,7 +93,7 @@ At the start of the audit the project was not linked. The owner then linked it a
 | Major (vulnerability) | `text:S8565` | `pyproject.toml` | No lock file or fully pinned dependency list |
 | Minor (code smell) | `javascript:S7773` | `src/battery_graph/web/index.html`, lines 229–231 | Use `Number.parseInt` instead of `parseInt` (3 issues) |
 
-`.sonarcloud.properties` was added. It excludes `docs/`, `tasks/` and Markdown files from the analysis, marks `tests/` as test code, and sets the Python version to 3.9. The issues have not been fixed yet. `scripts/sonar-issues.cjs` was not added, because the project is Python, not Node.
+`.sonarcloud.properties` was added. It excludes `docs/`, `tasks/` and Markdown files from the analysis, marks `tests/` as test code, and sets the Python version to 3.9. `scripts/sonar-issues.cjs` was copied from the author's TimerGratis project with this project's key and branch (`main`). It is a read-only lister that uses the public SonarCloud API and needs no token. The `sonar-remediation` workflow uses it to file and fix the issues. Although the project is Python, the script runs on any machine with Node 18 or later.
 
 ## Other findings
 
@@ -114,6 +114,7 @@ These are tracked as tasks 1–3 in the Tasks.md backlog (`tasks/board/`, plan i
 | `chore(tasks): bootstrap Tasks.md backlog with the audit's web fixes` | `tasks/`, `.gitignore` |
 | `chore(sonar): exclude documentation and backlog from SonarCloud analysis` | `.sonarcloud.properties` |
 | `docs: record audit follow-up decisions` | This file |
+| `chore(sonar): add read-only SonarCloud issue lister` | `scripts/sonar-issues.cjs`, `README.md`, this file |
 
 Quality gate before each commit: `pytest`, 113 passed.
 

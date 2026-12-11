@@ -102,6 +102,7 @@ journalctl --user -u battery-collect -f
 | `make graph` / `battery-graph` | Starts the local server and opens the web graph |
 | `battery-graph --no-web` | Opens the legacy matplotlib graph |
 | `make test` / `pytest` | Runs the unit and integration tests (113 tests) |
+| `node scripts/sonar-issues.cjs` | Lists the open SonarCloud issues, grouped by file (read-only; Node 18+) |
 
 ## Configuration
 
@@ -167,6 +168,11 @@ tests/
 docs/
   battery-monitoring-spec.md    # Original specification
   maintenance/                  # Maintenance reports
+scripts/
+  sonar-issues.cjs     # Read-only SonarCloud issue lister
+tasks/
+  plan.md              # Backlog plan
+  board/               # Tasks.md board, one folder per status
 ```
 
 ## Documentation
