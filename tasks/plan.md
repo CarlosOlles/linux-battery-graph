@@ -72,4 +72,5 @@ The board is then available at <http://localhost:8095>. This command has not bee
 
 | Ticket | File | Issues | Status |
 | --- | --- | --- | --- |
+| [SQ-001](board/Done/SQ-001-web-index-html.md) | `src/battery_graph/web/index.html` | 3 × javascript:S7773 | Done |
 | [SQ-002](board/TODO/SQ-002-pyproject-toml.md) | `pyproject.toml` | 1 × text:S8565 | Blocked |
