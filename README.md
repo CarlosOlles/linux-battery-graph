@@ -1,67 +1,72 @@
-# battery-graph
+# linux-battery-graph
 
-A lightweight Linux tool that continuously logs laptop battery status to CSV files and renders an interactive graph of battery level over time.
+A lightweight Linux tool that logs your laptop's battery level to CSV files and shows its history as an interactive graph in the browser.
 
-## How it works
+**Status:** personal project, version 0.1.0. It works on Linux laptops that expose a single battery at `/sys/class/power_supply/BAT0/`. There is no packaged release; you install it from source.
 
-The project consists of two independent programs:
+## Features
 
-**Collector** (`battery-collect`) — runs as a background process. Every 60 seconds it reads battery percentage and charging status from `/sys/class/power_supply/BAT0/`, appends a timestamped row to a daily CSV file in `~/battery_logs/`, and removes log files older than 7 days at startup.
+- **Background collector** (`battery-collect`): every 60 seconds it reads the battery percentage and charging status from sysfs and appends a timestamped row to a daily CSV file.
+- **Automatic cleanup:** each time the collector starts, it deletes log files older than the retention period (7 days by default).
+- **Interactive web graph** (`battery-graph`): starts a local HTTP server on a random free port and opens the graph in your default browser.
+  - Time windows of 1 hour, 12 hours, 24 hours, 7 days, 15 days and 30 days.
+  - Line segments coloured by state: green when charging, yellow when discharging, red below the low-battery threshold (30% by default, overriding the other two).
+  - Gaps of more than 5 minutes between samples (for example, the laptop was off) are drawn as grey dashed segments, not as real readings.
+  - A badge showing the latest reading, and an automatic refresh every 60 seconds.
+- **Legacy matplotlib renderer** (`battery-graph --no-web`) for machines without a browser. It is deprecated and prints a `DeprecationWarning`.
+- **Optional INI configuration** for storage path, intervals, retention and colours.
 
-**Visualizer** (`battery-graph`) — run on demand. Reads the CSV log files for a given time window, starts a lightweight local HTTP server, and opens an interactive graph in the default browser. The web page uses Chart.js with a dark theme, smooth animations, gradient fill, and color-coded segments:
-- **Green** — Charging
-- **Yellow** — Discharging
-- **Red** — Below 30% battery (overrides charging status)
+## Tech stack
 
-Data gaps (e.g. the machine was off) appear as breaks in the line rather than interpolated values. The page auto-refreshes every 60 seconds so a long-running tab stays current.
-
-Use `--no-web` for headless or CI environments — this falls back to the original matplotlib renderer.
-
-## Requirements
-
-- Linux with a battery at `/sys/class/power_supply/BAT0/`
-- Python 3.9+
-- A virtual environment (recommended)
-
-> **Note:** `make install` installs `PyQt5` automatically as the matplotlib GUI backend. No separate system packages are required.
+- Python 3.9+, standard library only for the collector, the HTTP server and the configuration
+- [Chart.js](https://www.chartjs.org/) with the date-fns adapter, loaded from the jsDelivr CDN by the web page
+- matplotlib and PyQt5 for the legacy renderer
+- pytest and pytest-cov for the tests
 
 ## Installation
 
 ```bash
+git clone https://github.com/CarlosOlles/linux-battery-graph.git
+cd linux-battery-graph
 python3 -m venv .venv
 source .venv/bin/activate
-make install
+make install          # or: pip install -e ".[dev]"
 ```
 
-Or without Make:
-
-```bash
-pip install -e ".[dev]"
-```
+`make install` also installs the development tools (pytest, pytest-cov) and PyQt5, which matplotlib uses as its GUI backend.
 
 ## Usage
 
-### Start the collector
-
-Runs continuously until stopped with Ctrl-C:
+### Collect data
 
 ```bash
-battery-collect
-# or
-make collect
+battery-collect       # or: make collect
 ```
 
-The collector prints a timestamped log line each time it records a sample, so you can watch progress directly in the terminal:
+It runs until you press Ctrl-C and logs one line per sample:
 
 ```
-2024-01-15 14:32:01 INFO Recorded: 87% Discharging
-2024-01-15 14:33:01 INFO Recorded: 88% Charging
-2024-01-15 14:34:01 INFO Recorded: 89% Charging
+2026-03-18 09:20:00,412 INFO Recorded: 87% Discharging
+2026-03-18 09:21:00,415 INFO Recorded: 87% Discharging
 ```
 
-### Auto-start at boot (systemd user service)
+### View the graph
 
-Create a systemd user service so the collector starts automatically when you log in:
+```bash
+battery-graph         # or: make graph
+```
+
+The command prints the local URL (`http://localhost:<port>/`) and opens it in your browser. Choose the time window with the buttons on the page. Press **Ctrl-C** in the terminal to stop the server.
+
+The page loads Chart.js from a CDN, so the browser needs internet access.
+
+For the legacy matplotlib window, which shows the last `default_hours` hours (24 by default):
+
+```bash
+battery-graph --no-web
+```
+
+### Start the collector automatically (systemd user service)
 
 ```bash
 mkdir -p ~/.config/systemd/user
@@ -71,104 +76,110 @@ Description=Battery data collector
 After=default.target
 
 [Service]
-ExecStart=%h/Projects/battery_graph/.venv/bin/battery-collect
+ExecStart=%h/linux-battery-graph/.venv/bin/battery-collect
 Restart=on-failure
 
 [Install]
 WantedBy=default.target
 EOF
+
+systemctl --user enable --now battery-collect
 ```
 
-> **Note:** Adjust `ExecStart` if your project lives in a different directory.
-
-Enable and start it:
-
-```bash
-systemctl --user enable battery-collect
-systemctl --user start battery-collect
-```
-
-Check status and view live logs:
+Change `ExecStart` to the path of your clone (`%h` is your home directory). To check the service:
 
 ```bash
 systemctl --user status battery-collect
 journalctl --user -u battery-collect -f
 ```
 
-### View the graph
+## Commands
 
-Start the web-based graph (default). Opens `http://localhost:<port>` in your browser automatically:
-
-```bash
-battery-graph
-# or
-make graph
-```
-
-The time window (1H / 12H / 24H / 7D / 15D / 30D) can be selected directly in the browser.
-
-Press **Ctrl-C** to stop the server. Closing the browser tab also shuts it down.
-
-Use the original matplotlib renderer (headless / CI environments):
-
-```bash
-battery-graph --no-web
-```
-
-### Run tests
-
-```bash
-make test
-# or
-pytest
-```
+| Command | What it does |
+| --- | --- |
+| `make install` | `pip install -e ".[dev]"`: installs the package in editable mode with the test tools |
+| `make collect` / `battery-collect` | Starts the collector |
+| `make graph` / `battery-graph` | Starts the local server and opens the web graph |
+| `battery-graph --no-web` | Opens the legacy matplotlib graph |
+| `make test` / `pytest` | Runs the unit and integration tests (113 tests) |
 
 ## Configuration
 
-All settings have sensible defaults and work without a config file. To override, create `~/.config/battery_graph/config.ini`:
+Every setting has a default, so no configuration file is needed. To change a setting, create `~/.config/battery_graph/config.ini`:
 
 ```ini
 [battery_graph]
-storage_path       = ~/battery_logs/
-sampling_interval  = 60
-retention_days     = 7
-default_hours      = 24      # default time window for battery-graph (overridden by --hours)
-
-color_charging     = green
-color_discharging  = yellow
-color_low_battery  = red
+storage_path          = ~/battery_logs/
+sampling_interval     = 60
+retention_days        = 7
+; time window, in hours, for battery-graph --no-web
+default_hours         = 24
 low_battery_threshold = 30
+color_charging        = green
+color_discharging     = yellow
+color_low_battery     = red
+fallback_color        = gray
 ```
+
+Write comments on their own line, as above: a comment at the end of a value becomes part of the value and fails validation.
+
+The colour settings apply to the matplotlib renderer only; the web graph uses its own palette. `low_battery_threshold` applies to both.
+
+## Data format
+
+The collector writes one file per day to `~/battery_logs/YYYY-MM-DD.csv`:
+
+```
+timestamp,status,capacity
+2026-03-18 09:20:00,Discharging,87
+2026-03-18 09:21:00,Charging,88
+```
+
+`status` is one of `Charging`, `Discharging`, `Full` or `Unknown`; `capacity` is the percentage.
+
+## Known limitations
+
+- Only the first battery (`BAT0`) is read.
+- With the default retention of 7 days, the 15-day and 30-day windows show at most 7 days of data. Raise `retention_days` to keep more history.
+- Closing the browser tab does not stop the server: the page sends its shutdown request as a POST, and the server only answers GET. Stop it with Ctrl-C.
 
 ## Project structure
 
 ```
 src/battery_graph/
-  schema.py            # Shared data contract (BatteryRecord, CSV constants)
-  config.py            # Configuration loader
+  schema.py            # CSV columns, valid statuses and the BatteryRecord type
+  config.py            # INI configuration loader and validation
   collector/
-    reader.py          # Reads /sys/class/power_supply/BAT0/
-    storage.py         # Writes daily CSV files
+    reader.py          # Reads capacity and status from sysfs
+    storage.py         # Appends rows to the daily CSV file
     retention.py       # Deletes old log files
     __main__.py        # battery-collect entry point
   visualizer/
-    loader.py          # Reads CSV files for a time window
-    renderer.py        # Matplotlib graph with color coding (--no-web fallback)
-    web_server.py      # Local HTTP server (ThreadingHTTPServer, /data API)
+    loader.py          # Loads the records inside a time window
+    web_server.py      # Local HTTP server: /, /data?hours=N, /shutdown
+    renderer.py        # Legacy matplotlib renderer (--no-web)
     __main__.py        # battery-graph entry point
   web/
-    index.html         # Chart.js frontend (dark theme, animations, tooltips)
+    index.html         # Chart.js front end
 tests/
-  unit/                # Unit tests for each module
-  integration/         # End-to-end pipeline test
+  unit/                # One test module per source module
+  integration/         # Collector → loader → renderer pipeline
+docs/
+  battery-monitoring-spec.md    # Original specification
+  maintenance/                  # Maintenance reports
 ```
 
-## CSV format
+## Documentation
 
-Log files are stored at `~/battery_logs/YYYY-MM-DD.csv`:
+- [Original specification](docs/battery-monitoring-spec.md)
+- [Public repository audit (2026-12-11)](docs/maintenance/2026-12-11-public-repository-audit.md)
 
-```
-timestamp,status,capacity
-2024-01-15 14:32:01,Discharging,87
-2024-01-15 14:33:01,Charging,88
-```
+## Built with AI agents and skills
+
+The code was written with AI coding agents (OpenAI Codex, then Claude Code) under the author's direction.
+
+No agent-skill use could be confirmed: the agent session logs from development are not available, and the repository contains no document produced from a skill's template. For that reason no skills are listed here.
+
+## License
+
+Licensed under the [Apache License 2.0](LICENSE). You may use, modify and redistribute the code, provided you keep the copyright notice and the [NOTICE](NOTICE) file, which credits the author.
