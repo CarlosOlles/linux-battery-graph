@@ -29,3 +29,6 @@ htmlcov/
 # Logs / data files
 *.csv
 battery_logs/
+
+# Tasks.md board configuration (local only)
+tasks/config/
