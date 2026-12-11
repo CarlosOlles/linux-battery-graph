@@ -36,6 +36,7 @@ The board is then available at <http://localhost:8095>. This command has not bee
 
 - `/shutdown` accepts POST, because `navigator.sendBeacon` can only send POST. GET stays, so that existing tests and manual use keep working.
 - The CORS header is removed, not restricted: the page and the API share an origin, so no cross-origin access is needed.
+- No dependency lock file (SQ-002): `battery-graph` is installed on Linux systems that often provide their own PyQt5 and matplotlib, so pinned versions could conflict with them. The SonarCloud lock-file issue (text:S8565) is accepted.
 - CDN scripts are pinned to exact file URLs with SRI rather than vendored. This keeps third-party files out of the repository.
 
 ## Task List
@@ -73,4 +74,4 @@ The board is then available at <http://localhost:8095>. This command has not bee
 | Ticket | File | Issues | Status |
 | --- | --- | --- | --- |
 | [SQ-001](board/Done/SQ-001-web-index-html.md) | `src/battery_graph/web/index.html` | 3 × javascript:S7773 | Done |
-| [SQ-002](board/TODO/SQ-002-pyproject-toml.md) | `pyproject.toml` | 1 × text:S8565 | Blocked |
+| [SQ-002](board/Done/SQ-002-pyproject-toml.md) | `pyproject.toml` | 1 × text:S8565 | Done (accepted risk) |
