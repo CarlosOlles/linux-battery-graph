@@ -4,6 +4,24 @@ A lightweight Linux tool that logs your laptop's battery level to CSV files and 
 
 **Status:** personal project, version 0.1.0. It works on Linux laptops that expose a single battery at `/sys/class/power_supply/BAT0/`. There is no packaged release; you install it from source.
 
+![The battery graph over 24 hours: latest reading, window summary and the level line coloured by state](docs/screenshots/graph-24h.png)
+
+## Screenshots
+
+These screenshots use invented test data, not real readings. The data covers two days and includes two nights with the laptop off, a 12-minute collector crash, a stretch with an `Unknown` status, two drops below 30% and a charge limit at 80%.
+
+**48-hour window, hovering over a reading.** The tooltip shows the time, the level and the status. Dashed grey segments are gaps with no readings, and the dotted line marks the low-battery threshold.
+
+![The 48-hour window with a tooltip on a charging reading](docs/screenshots/graph-48h-tooltip.png)
+
+**7-day window.** The axis always covers the full window, so two days of data sit at the right-hand end.
+
+![The 7-day window with two days of data at the right](docs/screenshots/graph-7d.png)
+
+**On a phone.** The time windows fit on one row and the summary moves under the reading.
+
+<img src="docs/screenshots/graph-mobile.png" alt="The graph page on a phone, 48-hour window" width="320">
+
 ## Features
 
 - **Background collector** (`battery-collect`): every 60 seconds it reads the battery percentage and charging status from sysfs and appends a timestamped row to a daily CSV file.
@@ -163,7 +181,7 @@ src/battery_graph/
     __main__.py        # battery-graph entry point
   web/
     index.html         # Chart.js front end
-    chart-logic.js     # Pure chart logic (colours, segments, x range), tested from Node
+    chart-logic.js     # Pure chart logic (colours, segments, smoothing, summary), tested from Node
 tests/
   unit/                # One test module per source module
   integration/         # Collector → loader → renderer pipeline
@@ -171,6 +189,7 @@ tests/
 docs/
   battery-monitoring-spec.md    # Original specification
   maintenance/                  # Maintenance reports
+  screenshots/                  # README screenshots (invented test data)
 scripts/
   sonar-issues.cjs     # Read-only SonarCloud issue lister
 tasks/
