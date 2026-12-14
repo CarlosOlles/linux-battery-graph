@@ -301,6 +301,7 @@
     function renderChart(records) {
       const cfg = AXIS_CONFIG[hours] ?? AXIS_CONFIG[24];
       const datasets = buildDatasets(records, threshold, canvasEl, ctx2d);
+      const range    = timeWindow(hours, Date.now());
 
       const chartConfig = {
         type: 'line',
@@ -361,6 +362,8 @@
           scales: {
             x: {
               type:    'time',
+              min:     range.min,
+              max:     range.max,
               time:    { tooltipFormat: 'PPpp', unit: cfg.unit, stepSize: cfg.stepSize },
               grid:    { color: 'rgba(255,255,255,0.06)', drawBorder: false },
               border:  { display: false },

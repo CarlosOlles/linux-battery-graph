@@ -65,6 +65,12 @@ function buildSegments(records, threshold) {
   return segments;
 }
 
+// The x-axis range for the chosen window, ending now. Fixing min and max keeps
+// the axis at the full window even when the data covers only part of it.
+function timeWindow(hours, nowMs) {
+  return { min: nowMs - hours * 60 * 60 * 1000, max: nowMs };
+}
+
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     COLOR_CHARGING,
@@ -74,5 +80,6 @@ if (typeof module !== 'undefined' && module.exports) {
     GAP_THRESHOLD_MS,
     segmentColor,
     buildSegments,
+    timeWindow,
   };
 }

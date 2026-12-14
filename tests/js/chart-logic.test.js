@@ -72,3 +72,14 @@ test('buildSegments: a gap over five minutes becomes a grey offline bridge', () 
   assert.deepEqual(segs[1].points, [{ x: T0, y: 60 }, { x: T0 + 30 * MIN, y: 55 }]);
 });
 
+// ── timeWindow ────────────────────────────────────────────────────────────────
+
+test('timeWindow: spans the chosen hours and ends now, whatever data exists', () => {
+  const now = T0 + 120 * MIN;
+  assert.deepEqual(logic.timeWindow(24, now), { min: now - 24 * 60 * MIN, max: now });
+});
+
+test('timeWindow: a 7-day window is 168 hours wide', () => {
+  const { min, max } = logic.timeWindow(168, T0);
+  assert.equal(max - min, 7 * 24 * 60 * MIN);
+});

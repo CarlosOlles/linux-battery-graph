@@ -163,7 +163,7 @@ src/battery_graph/
     __main__.py        # battery-graph entry point
   web/
     index.html         # Chart.js front end
-    chart-logic.js     # Pure chart logic (colours, segments), tested from Node
+    chart-logic.js     # Pure chart logic (colours, segments, x range), tested from Node
 tests/
   unit/                # One test module per source module
   integration/         # Collector → loader → renderer pipeline
