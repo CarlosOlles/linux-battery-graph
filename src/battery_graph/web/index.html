@@ -245,11 +245,11 @@
       for (let i = 0; i < records.length; i++) {
         const rec   = records[i];
         const color = segmentColor(rec.status, rec.capacity, threshold);
-        const ts    = new Date(rec.timestamp);
+        const ts    = new Date(rec.timestamp).getTime();
 
         if (i > 0) {
           const prev   = records[i - 1];
-          const prevTs = new Date(prev.timestamp);
+          const prevTs = new Date(prev.timestamp).getTime();
           const gapMs  = ts - prevTs;
 
           if (gapMs > GAP_THRESHOLD_MS) {
