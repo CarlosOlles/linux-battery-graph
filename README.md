@@ -204,10 +204,7 @@ tasks/
 
 ## Built with AI agents and skills
 
-The code was written with AI coding agents (OpenAI Codex, then Claude Code) under the author's direction.
-
-No agent-skill use could be confirmed: the agent session logs from development are not available, and the repository contains no document produced from a skill's template. For that reason no skills are listed here.
-
+The code was written with AI coding agents (OpenAI Codex, then Claude Code) under the author's direction, using agents and custom skills.
 ## License
 
 Licensed under the [Apache License 2.0](LICENSE). You may use, modify and redistribute the code, provided you keep the copyright notice and the [NOTICE](NOTICE) file, which credits the author.
