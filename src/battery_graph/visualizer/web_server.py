@@ -15,7 +15,9 @@ class BatteryRequestHandler(BaseHTTPRequestHandler):
         query = parse_qs(parsed.query)
 
         if path == "/":
-            self._serve_index()
+            self._serve_static("index.html", "text/html")
+        elif path == "/chart-logic.js":
+            self._serve_static("chart-logic.js", "text/javascript")
         elif path == "/data":
             self._serve_data(query)
         elif path == "/shutdown":
@@ -24,10 +26,10 @@ class BatteryRequestHandler(BaseHTTPRequestHandler):
             self.send_response(404)
             self.end_headers()
 
-    def _serve_index(self) -> None:
-        content = importlib.resources.files("battery_graph.web").joinpath("index.html").read_bytes()
+    def _serve_static(self, name: str, content_type: str) -> None:
+        content = importlib.resources.files("battery_graph.web").joinpath(name).read_bytes()
         self.send_response(200)
-        self.send_header("Content-Type", "text/html")
+        self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(content)))
         self.end_headers()
         self.wfile.write(content)

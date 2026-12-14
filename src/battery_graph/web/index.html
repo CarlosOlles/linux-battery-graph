@@ -6,6 +6,7 @@
   <title>Battery Monitor</title>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
+  <script src="/chart-logic.js"></script>
   <style>
     *, *::before, *::after {
       box-sizing: border-box;
@@ -182,12 +183,7 @@
   </div>
 
   <script>
-    // ── Constants ──────────────────────────────────────────────────────────────
-    const COLOR_CHARGING    = '#4ade80';
-    const COLOR_DISCHARGING = '#facc15';
-    const COLOR_LOW         = '#ef4444';
-    const COLOR_OFFLINE     = '#475569';
-    const GAP_THRESHOLD_MS  = 5 * 60 * 1000; // 5 minutes
+    // Colours, segmentColor() and buildSegments() come from /chart-logic.js.
 
     // ── Time window options ────────────────────────────────────────────────────
     const TIME_OPTIONS = [
@@ -217,13 +213,6 @@
       selectorEl.appendChild(btn);
     });
 
-    // ── Colour helper ──────────────────────────────────────────────────────────
-    function segmentColor(status, capacity, threshold) {
-      if (capacity < threshold) return COLOR_LOW;
-      if (status === 'Charging' || capacity >= 100) return COLOR_CHARGING;
-      return COLOR_DISCHARGING;
-    }
-
     // ── Gradient factory ───────────────────────────────────────────────────────
     function makeGradient(ctx, canvas, color) {
       const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
@@ -236,57 +225,9 @@
       return grad;
     }
 
-    // ── Build datasets, inserting grey offline segments across gaps ───────────
+    // ── Turn segments into Chart.js datasets ───────────────────────────────────
     function buildDatasets(records, threshold, canvasEl, ctx2d) {
-      if (!records.length) return [];
-
-      const segments = [];
-      let current = null;
-
-      for (let i = 0; i < records.length; i++) {
-        const rec   = records[i];
-        const color = segmentColor(rec.status, rec.capacity, threshold);
-        const ts    = new Date(rec.timestamp).getTime();
-
-        if (i > 0) {
-          const prev   = records[i - 1];
-          const prevTs = new Date(prev.timestamp).getTime();
-          const gapMs  = ts - prevTs;
-
-          if (gapMs > GAP_THRESHOLD_MS) {
-            // Close current segment
-            if (current) segments.push(current);
-
-            // Grey dashed bridge across the offline gap
-            segments.push({
-              color:   COLOR_OFFLINE,
-              offline: true,
-              points:  [
-                { x: prevTs, y: prev.capacity },
-                { x: ts,     y: rec.capacity  },
-              ],
-            });
-            current = null;
-          }
-        }
-
-        if (!current || current.color !== color) {
-          const newSeg = { color, offline: false, points: [] };
-          if (current && current.points.length > 0) {
-            const lastPt = current.points[current.points.length - 1];
-            if (lastPt && lastPt.y !== null) {
-              newSeg.points.push({ ...lastPt });
-            }
-            segments.push(current);
-          }
-          current = newSeg;
-        }
-
-        current.points.push({ x: ts, y: rec.capacity });
-      }
-      if (current) segments.push(current);
-
-      return segments.map((seg) => {
+      return buildSegments(records, threshold).map((seg) => {
         const isOffline = seg.offline;
         const grad = isOffline ? 'transparent' : makeGradient(ctx2d, canvasEl, seg.color);
         return {

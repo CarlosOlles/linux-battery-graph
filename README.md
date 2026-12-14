@@ -101,7 +101,8 @@ journalctl --user -u battery-collect -f
 | `make collect` / `battery-collect` | Starts the collector |
 | `make graph` / `battery-graph` | Starts the local server and opens the web graph |
 | `battery-graph --no-web` | Opens the legacy matplotlib graph |
-| `make test` / `pytest` | Runs the unit and integration tests (113 tests) |
+| `make test` / `pytest` | Runs the Python unit and integration tests (119 tests) |
+| `make test-js` | Runs the web graph's JavaScript tests with `node --test` (Node 18+, no npm packages) |
 | `node scripts/sonar-issues.cjs` | Lists the open SonarCloud issues, grouped by file (read-only; Node 18+) |
 
 ## Configuration
@@ -157,14 +158,16 @@ src/battery_graph/
     __main__.py        # battery-collect entry point
   visualizer/
     loader.py          # Loads the records inside a time window
-    web_server.py      # Local HTTP server: /, /data?hours=N, /shutdown
+    web_server.py      # Local HTTP server: /, /chart-logic.js, /data?hours=N, /shutdown
     renderer.py        # Legacy matplotlib renderer (--no-web)
     __main__.py        # battery-graph entry point
   web/
     index.html         # Chart.js front end
+    chart-logic.js     # Pure chart logic (colours, segments), tested from Node
 tests/
   unit/                # One test module per source module
   integration/         # Collector → loader → renderer pipeline
+  js/                  # node --test tests for web/chart-logic.js
 docs/
   battery-monitoring-spec.md    # Original specification
   maintenance/                  # Maintenance reports

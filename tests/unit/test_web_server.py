@@ -79,6 +79,15 @@ class TestIndexRoute:
         assert "text/html" in headers.get("Content-Type", "")
 
 
+class TestChartLogicRoute:
+    def test_chart_logic_route_returns_javascript(self, server_and_port) -> None:
+        server, port, _ = server_and_port
+        status, headers, body = get(port, "/chart-logic.js")
+        assert status == 200
+        assert "text/javascript" in headers.get("Content-Type", "")
+        assert b"function segmentColor" in body
+
+
 class TestDataRoute:
     def test_data_route_returns_json(self, server_and_port) -> None:
         server, port, _ = server_and_port
