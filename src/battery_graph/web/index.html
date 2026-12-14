@@ -220,7 +220,8 @@
     // ── Colour helper ──────────────────────────────────────────────────────────
     function segmentColor(status, capacity, threshold) {
       if (capacity < threshold) return COLOR_LOW;
-      return status === 'Charging' ? COLOR_CHARGING : COLOR_DISCHARGING;
+      if (status === 'Charging' || capacity >= 100) return COLOR_CHARGING;
+      return COLOR_DISCHARGING;
     }
 
     // ── Gradient factory ───────────────────────────────────────────────────────
