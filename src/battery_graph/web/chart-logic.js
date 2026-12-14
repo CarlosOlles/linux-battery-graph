@@ -75,9 +75,11 @@ function timeWindow(hours, nowMs) {
 
 // The collector logs whole percentages once a minute, so a slow discharge is a
 // staircase (60,60,59,59,...). Drawing one point per step turns it back into a
-// slope. Runs of LONG_RUN points or more keep both ends, so a real plateau
-// (Full at 100% for an hour) stays flat. The segment's own ends are always kept.
-const LONG_RUN = 5;
+// slope, even when idle use stretches a step to several minutes. Runs of
+// LONG_RUN points (20 minutes at the default interval) or more keep both ends,
+// so a real plateau such as Full at 100% for an hour stays flat. The segment's
+// own ends are always kept.
+const LONG_RUN = 20;
 
 function smoothSteps(points) {
   if (points.length <= 2) return points.slice();
@@ -143,6 +145,7 @@ if (typeof module !== 'undefined' && module.exports) {
     segmentColor,
     buildSegments,
     timeWindow,
+    LONG_RUN,
     smoothSteps,
     summarize,
     formatDuration,

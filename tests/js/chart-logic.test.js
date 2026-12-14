@@ -104,8 +104,16 @@ test('smoothSteps: keeps the first and last point of the segment', () => {
 });
 
 test('smoothSteps: a long plateau keeps both ends so it stays flat', () => {
-  const out = logic.smoothSteps(pts([99, 100, 100, 100, 100, 100, 100, 99]));
-  assert.deepEqual(out.map(p => p.x - T0), [0, 1, 6, 7].map(m => m * MIN));
+  const plateau = Array(logic.LONG_RUN).fill(100);
+  const out = logic.smoothSteps(pts([99, ...plateau, 99]));
+  const last = logic.LONG_RUN + 1;
+  assert.deepEqual(out.map(p => p.x - T0), [0, 1, last - 1, last].map(m => m * MIN));
+});
+
+test('smoothSteps: a slow discharge of six minutes per step still becomes a slope', () => {
+  const six = v => Array(6).fill(v);
+  const out = logic.smoothSteps(pts([...six(60), ...six(59), ...six(58)]));
+  assert.deepEqual(out.map(p => p.y), [60, 60, 59, 58, 58]);
 });
 
 test('smoothSteps: two points or fewer come back unchanged', () => {
