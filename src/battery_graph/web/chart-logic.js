@@ -8,9 +8,11 @@ const COLOR_LOW         = '#ef4444';
 const COLOR_OFFLINE     = '#475569';
 const GAP_THRESHOLD_MS  = 5 * 60 * 1000; // 5 minutes
 
+// "Full" counts as green at any level: laptops with a charge limit report Full
+// at 80%, and the matplotlib renderer already draws Full in the charging colour.
 function segmentColor(status, capacity, threshold) {
   if (capacity < threshold) return COLOR_LOW;
-  if (status === 'Charging' || capacity >= 100) return COLOR_CHARGING;
+  if (status === 'Charging' || status === 'Full' || capacity >= 100) return COLOR_CHARGING;
   return COLOR_DISCHARGING;
 }
 

@@ -36,6 +36,14 @@ test('segmentColor: 100% is green whatever the status', () => {
   assert.equal(segmentColor('Not charging', 100, 30), COLOR_CHARGING);
 });
 
+test('segmentColor: Full below 100% is green, as with a charge limit at 80%', () => {
+  assert.equal(segmentColor('Full', 80, 30), COLOR_CHARGING);
+});
+
+test('segmentColor: Full below the threshold is still red', () => {
+  assert.equal(segmentColor('Full', 20, 30), COLOR_LOW);
+});
+
 // ── buildSegments ─────────────────────────────────────────────────────────────
 
 test('buildSegments: no records gives no segments', () => {
