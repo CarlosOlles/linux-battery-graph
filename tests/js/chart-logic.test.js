@@ -83,3 +83,62 @@ test('timeWindow: a 7-day window is 168 hours wide', () => {
   const { min, max } = logic.timeWindow(168, T0);
   assert.equal(max - min, 7 * 24 * 60 * MIN);
 });
+
+// ── smoothSteps ───────────────────────────────────────────────────────────────
+
+function pts(values) {
+  return values.map((y, i) => ({ x: T0 + i * MIN, y }));
+}
+
+test('smoothSteps: short runs of one value keep only their middle point', () => {
+  // 60,60,59,59,58,58 is a staircase; one point per step draws a straight slope.
+  const out = logic.smoothSteps(pts([60, 60, 59, 59, 58, 58]));
+  assert.deepEqual(out.map(p => p.y), [60, 59, 58, 58]);
+});
+
+test('smoothSteps: keeps the first and last point of the segment', () => {
+  const input = pts([60, 60, 59, 59]);
+  const out = logic.smoothSteps(input);
+  assert.deepEqual(out[0], input[0]);
+  assert.deepEqual(out[out.length - 1], input[input.length - 1]);
+});
+
+test('smoothSteps: a long plateau keeps both ends so it stays flat', () => {
+  const out = logic.smoothSteps(pts([99, 100, 100, 100, 100, 100, 100, 99]));
+  assert.deepEqual(out.map(p => p.x - T0), [0, 1, 6, 7].map(m => m * MIN));
+});
+
+test('smoothSteps: two points or fewer come back unchanged', () => {
+  assert.deepEqual(logic.smoothSteps(pts([50, 49])), pts([50, 49]));
+  assert.deepEqual(logic.smoothSteps([]), []);
+});
+
+// ── summarize ─────────────────────────────────────────────────────────────────
+
+test('summarize: no records gives null', () => {
+  assert.equal(logic.summarize([], 30), null);
+});
+
+test('summarize: reports latest, lowest, highest and time offline', () => {
+  const s = logic.summarize([
+    rec(0, 80, 'Discharging'),
+    rec(1, 79, 'Discharging'),
+    rec(31, 20, 'Discharging'),   // 30-minute gap
+    rec(32, 25, 'Charging'),
+  ], 30);
+  assert.equal(s.latest.capacity, 25);
+  assert.equal(s.min.capacity, 20);
+  assert.equal(s.max.capacity, 80);
+  assert.equal(s.gaps, 1);
+  assert.equal(s.offlineMs, 30 * MIN);
+  assert.equal(s.lowMs, 1 * MIN);
+});
+
+// ── formatDuration ────────────────────────────────────────────────────────────
+
+test('formatDuration: minutes, whole hours and hours with minutes', () => {
+  assert.equal(logic.formatDuration(0), '0 min');
+  assert.equal(logic.formatDuration(45 * MIN), '45 min');
+  assert.equal(logic.formatDuration(180 * MIN), '3 h');
+  assert.equal(logic.formatDuration(125 * MIN), '2 h 05 min');
+});

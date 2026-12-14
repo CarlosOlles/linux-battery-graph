@@ -9,10 +9,10 @@ A lightweight Linux tool that logs your laptop's battery level to CSV files and 
 - **Background collector** (`battery-collect`): every 60 seconds it reads the battery percentage and charging status from sysfs and appends a timestamped row to a daily CSV file.
 - **Automatic cleanup:** each time the collector starts, it deletes log files older than the retention period (7 days by default).
 - **Interactive web graph** (`battery-graph`): starts a local HTTP server on a random free port and opens the graph in your default browser.
-  - Time windows of 1 hour, 12 hours, 24 hours, 7 days, 15 days and 30 days.
-  - Line segments coloured by state: green when charging or at 100%, yellow when discharging, red below the low-battery threshold (30% by default, overriding the other two).
+  - Time windows of 1 hour, 12 hours, 24 hours, 48 hours, 7 days, 15 days and 30 days.
+  - Line segments coloured by state: citrine when charging, full or at 100%, light grey when discharging, red below the low-battery threshold (30% by default, overriding the other two), with a dashed line marking the threshold and a legend above the chart.
   - Gaps of more than 5 minutes between samples (for example, the laptop was off) are drawn as grey dashed segments, not as real readings.
-  - A badge showing the latest reading, and an automatic refresh every 60 seconds.
+  - The latest reading in large type with a cube that fills to the battery level, a summary of the window (lowest and highest reading, time below the threshold, time with no readings), and an automatic refresh every 60 seconds.
 - **Legacy matplotlib renderer** (`battery-graph --no-web`) for machines without a browser. It is deprecated and prints a `DeprecationWarning`.
 - **Optional INI configuration** for storage path, intervals, retention and colours.
 

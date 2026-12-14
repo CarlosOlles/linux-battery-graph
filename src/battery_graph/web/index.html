@@ -3,390 +3,517 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="dark" />
   <title>Battery Monitor</title>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
   <script src="/chart-logic.js"></script>
   <style>
-    *, *::before, *::after {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
+    :root {
+      --citrine: #e5ff5d;
+      --carbon: #111111;
+      --bone: #f9f9f9;
+      --graphite: #2b2b2b;
+      --stone: #9c9c9c;
+      --smoke: #565656;
+      --low: #ff6b57;
+      --font: 'Neue Haas Grotesk Text', 'Inter', 'Helvetica Neue', 'Segoe UI', system-ui, sans-serif;
     }
 
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
     html, body {
-      width: 100%;
-      height: 100%;
-      background: #0f1117;
-      color: #e2e8f0;
-      font-family: system-ui, -apple-system, sans-serif;
-      overflow: hidden;
+      min-height: 100%;
+      background: var(--carbon);
+      color: var(--bone);
+      font-family: var(--font);
+      font-feature-settings: "kern", "liga";
+      -webkit-font-smoothing: antialiased;
     }
 
     #app {
-      display: flex;
-      flex-direction: column;
-      width: 100vw;
-      height: 100vh;
-      padding: 24px 28px 20px;
+      display: grid;
+      grid-template-rows: auto auto 1fr auto;
+      min-height: 100vh;
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 24px 40px;
+      gap: 32px;
     }
 
-    header {
+    /* ── Navigation bar ─────────────────────────────────────────────────── */
+    nav {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin-bottom: 20px;
-      flex-shrink: 0;
-      gap: 16px;
+      gap: 24px;
+      flex-wrap: wrap;
     }
 
-    h1 {
-      font-size: 1.4rem;
-      font-weight: 600;
-      letter-spacing: 0.02em;
-      color: #f1f5f9;
-      flex-shrink: 0;
+    .wordmark {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 20px;
+      font-weight: 500;
+      letter-spacing: 0.027em;
+      text-transform: uppercase;
+    }
+
+    .utility {
+      font-size: 12px;
+      font-weight: 500;
+      letter-spacing: 0.032em;
+      text-transform: uppercase;
     }
 
     #time-selector {
       display: flex;
-      gap: 3px;
-      background: rgba(255,255,255,0.05);
-      border-radius: 8px;
-      padding: 3px;
+      gap: 8px;
+      flex-wrap: wrap;
     }
 
     #time-selector button {
-      padding: 5px 13px;
-      border: none;
+      font: inherit;
+      padding: 8px 14px;
+      border: 1px solid var(--graphite);
+      border-radius: 4px;
       background: transparent;
-      color: #64748b;
-      font-size: 0.78rem;
-      font-weight: 600;
-      border-radius: 6px;
+      color: var(--stone);
       cursor: pointer;
-      transition: background 0.15s, color 0.15s;
-      letter-spacing: 0.03em;
+      transition: border-color 0.15s, color 0.15s;
     }
 
-    #time-selector button:hover {
-      color: #e2e8f0;
+    #time-selector button:hover { color: var(--bone); border-color: var(--smoke); }
+
+    #time-selector button[aria-pressed="true"] {
+      color: var(--bone);
+      border-color: var(--bone);
     }
 
-    #time-selector button.active {
-      background: rgba(255,255,255,0.12);
-      color: #f1f5f9;
+    button:focus-visible {
+      outline: 2px solid var(--citrine);
+      outline-offset: 2px;
     }
 
-    #status-badge {
-      display: none;
+    /* ── Reading: cube + display number + summary ───────────────────────── */
+    #reading {
+      display: grid;
+      grid-template-columns: auto 1fr auto;
       align-items: center;
-      gap: 6px;
-      padding: 6px 14px;
-      border-radius: 999px;
-      font-size: 0.875rem;
-      font-weight: 600;
-      letter-spacing: 0.01em;
-      color: #0f1117;
-      transition: background 0.3s ease;
+      gap: 40px;
+    }
+
+    #cube {
+      width: 120px;
+      height: 130px;
+      filter: drop-shadow(0 0 40px rgba(229, 255, 93, 0.15));
+    }
+
+    #cube .shell { fill: rgba(229, 255, 93, 0.05); stroke: rgba(229, 255, 93, 0.45); stroke-width: 1; }
+
+    #level {
+      font-size: clamp(56px, 9vw, 80px);
+      font-weight: 400;
+      line-height: 0.9;
+      letter-spacing: -0.01em;
+      font-variant-numeric: tabular-nums;
+    }
+
+    #status-line {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 16px;
+      color: var(--bone);
+    }
+
+    .swatch {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 1px;
       flex-shrink: 0;
     }
 
-    #status-badge.visible {
-      display: flex;
+    #summary {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(120px, auto));
+      gap: 24px 48px;
     }
+
+    #summary dt { color: var(--stone); font-size: 12px; font-weight: 500; letter-spacing: 0.032em; text-transform: uppercase; }
+    #summary dd { font-size: 24px; line-height: 1.2; letter-spacing: -0.01em; margin-top: 4px; font-variant-numeric: tabular-nums; }
+    #summary dd small { white-space: nowrap; font-size: 12px; color: var(--stone); letter-spacing: 0; margin-left: 6px; }
+
+    /* ── Chart ──────────────────────────────────────────────────────────── */
+    #chart-section {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-height: 320px;
+    }
+
+    #legend {
+      display: flex;
+      gap: 24px;
+      flex-wrap: wrap;
+      color: var(--stone);
+      list-style: none;
+    }
+
+    #legend li { display: flex; align-items: center; gap: 8px; }
+    #legend .line { width: 16px; height: 2px; border-radius: 1px; }
+    #legend .line.dashed { background: repeating-linear-gradient(90deg, var(--smoke) 0 4px, transparent 4px 7px) !important; }
 
     #chart-wrapper {
       flex: 1;
       position: relative;
-      min-height: 0;
+      min-height: 280px;
     }
 
-    canvas {
-      width: 100% !important;
-      height: 100% !important;
-    }
+    #chart-wrapper canvas { position: absolute; inset: 0; width: 100% !important; height: 100% !important; }
 
     #empty-state {
       display: none;
+      position: absolute;
+      inset: 0;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      height: 100%;
-      gap: 12px;
-      color: #94a3b8;
+      gap: 8px;
+      text-align: center;
     }
 
-    #empty-state.visible {
-      display: flex;
-    }
+    #empty-state.visible { display: flex; }
+    #empty-state h2 { font-size: 24px; font-weight: 500; line-height: 1.2; }
+    #empty-state p { color: var(--stone); font-size: 16px; line-height: 1.5; max-width: 46ch; }
+    #empty-state code { color: var(--citrine); font-family: inherit; }
 
-    #empty-state svg {
-      opacity: 0.35;
-    }
+    footer { color: var(--stone); display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 
-    #empty-state p {
-      font-size: 1rem;
-      font-weight: 500;
-    }
-
-    #empty-state span {
-      font-size: 0.8rem;
-      opacity: 0.6;
-    }
-
-    footer {
-      flex-shrink: 0;
-      margin-top: 10px;
-      font-size: 0.72rem;
-      color: #475569;
-      text-align: right;
-    }
-
-    #refresh-indicator {
+    #live-dot {
       display: inline-block;
-      margin-left: 6px;
-      opacity: 0;
-      transition: opacity 0.3s ease;
+      width: 6px; height: 6px;
+      margin-right: 8px;
+      background: var(--citrine);
+      border-radius: 1px;
+      vertical-align: 1px;
     }
 
-    #refresh-indicator.active {
-      opacity: 1;
+    #live-dot.stale { background: var(--smoke); }
+
+    .visually-hidden {
+      position: absolute; width: 1px; height: 1px; overflow: hidden;
+      clip: rect(0 0 0 0); white-space: nowrap;
+    }
+
+    @media (max-width: 900px) {
+      #app { padding: 16px 20px; gap: 24px; }
+      #reading { grid-template-columns: auto 1fr; gap: 24px; }
+      #summary { grid-column: 1 / -1; grid-template-columns: repeat(2, 1fr); }
+      #cube { width: 84px; height: 91px; }
+      #time-selector { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; width: 100%; }
+      #time-selector button { padding: 8px 0; }
+      #summary dd { font-size: 20px; }
     }
   </style>
 </head>
 <body>
   <div id="app">
-    <header>
-      <h1>Battery Monitor</h1>
-      <div id="time-selector"></div>
-      <div id="status-badge"></div>
-    </header>
-
-    <div id="chart-wrapper">
-      <canvas id="battery-chart"></canvas>
-      <div id="empty-state">
-        <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-          <rect x="2" y="7" width="18" height="10" rx="2"/>
-          <path d="M22 11v2"/>
-          <line x1="7" y1="12" x2="11" y2="12"/>
+    <nav aria-label="Battery monitor">
+      <div class="wordmark">
+        <svg width="18" height="20" viewBox="0 0 120 130" aria-hidden="true">
+          <polygon points="60,10 110,35 60,60 10,35" fill="#f3ffb0"/>
+          <polygon points="10,35 60,60 60,120 10,95" fill="#e5ff5d"/>
+          <polygon points="60,60 110,35 110,95 60,120" fill="#a9bd3c"/>
         </svg>
-        <p>No battery data available</p>
-        <span>Data will appear once the monitor starts collecting readings</span>
+        Battery
       </div>
-    </div>
+      <div id="time-selector" class="utility" role="group" aria-label="Time window"></div>
+    </nav>
 
-    <footer>
-      Auto-refreshes every 60 seconds
-      <span id="refresh-indicator">&#x21bb;</span>
+    <section id="reading" aria-label="Latest reading" hidden>
+      <svg id="cube" viewBox="0 0 120 130" aria-hidden="true">
+        <defs>
+          <linearGradient id="face-left" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#eeff8a"/><stop offset="1" stop-color="#d4ee4c"/>
+          </linearGradient>
+          <linearGradient id="face-right" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#b9cf45"/><stop offset="1" stop-color="#8fa22e"/>
+          </linearGradient>
+        </defs>
+        <polygon class="shell" points="10,35 60,60 60,120 10,95"/>
+        <polygon class="shell" points="60,60 110,35 110,95 60,120"/>
+        <polygon id="fill-left" fill="url(#face-left)"/>
+        <polygon id="fill-right" fill="url(#face-right)"/>
+        <polygon id="fill-top" fill="#f6ffc2"/>
+        <polygon class="shell" points="60,10 110,35 60,60 10,35"/>
+      </svg>
+
+      <div aria-live="polite">
+        <div id="level">—</div>
+        <div id="status-line" class="utility"><span class="swatch"></span><span id="status-text"></span></div>
+      </div>
+
+      <dl id="summary">
+        <div><dt>Lowest</dt><dd id="s-min">—</dd></div>
+        <div><dt>Highest</dt><dd id="s-max">—</dd></div>
+        <div><dt id="s-low-label">Below 30%</dt><dd id="s-low">—</dd></div>
+        <div><dt>No readings</dt><dd id="s-off">—</dd></div>
+      </dl>
+    </section>
+
+    <section id="chart-section" aria-label="Battery level over time">
+      <ul id="legend" class="utility">
+        <li><span class="line" style="background:#e5ff5d"></span>Charging or full</li>
+        <li><span class="line" style="background:#c9c9c9"></span>On battery</li>
+        <li><span class="line" style="background:#ff6b57"></span><span id="legend-low">Below 30%</span></li>
+        <li><span class="line dashed"></span>No readings</li>
+      </ul>
+      <div id="chart-wrapper">
+        <canvas id="battery-chart" role="img" aria-label="Battery level chart"></canvas>
+        <div id="empty-state" role="status">
+          <h2 id="empty-title">No readings in this window</h2>
+          <p id="empty-body">Start the collector with <code>battery-collect</code>. The graph fills in within a minute of the first reading.</p>
+        </div>
+      </div>
+    </section>
+
+    <footer class="utility">
+      <span><span id="live-dot" aria-hidden="true"></span><span id="updated">Loading</span></span>
+      <span>Refreshes every minute</span>
     </footer>
   </div>
 
   <script>
-    // Colours, segmentColor() and buildSegments() come from /chart-logic.js.
+    // Colours, buildSegments(), smoothSteps(), summarize() and formatDuration()
+    // come from /chart-logic.js.
 
-    // ── Time window options ────────────────────────────────────────────────────
     const TIME_OPTIONS = [
       { label: '1H',  hours: 1 },
       { label: '12H', hours: 12 },
       { label: '24H', hours: 24 },
+      { label: '48H', hours: 48 },
       { label: '7D',  hours: 168 },
       { label: '15D', hours: 360 },
       { label: '30D', hours: 720 },
     ];
 
-    let hours = 24;
+    const FONT = { family: getComputedStyle(document.documentElement).getPropertyValue('--font'), size: 12 };
+    const REDUCED_MOTION = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const STATUS_LABEL = { Charging: 'Charging', Discharging: 'On battery', Full: 'Full', Unknown: 'Status unknown' };
 
-    // ── Build time selector ────────────────────────────────────────────────────
+    let hours     = 24;
+    let threshold = 30;
+    let chart     = null;
+    let byTime    = new Map();
+
+    // ── Time selector ──────────────────────────────────────────────────────
     const selectorEl = document.getElementById('time-selector');
     TIME_OPTIONS.forEach(opt => {
       const btn = document.createElement('button');
+      btn.type = 'button';
       btn.textContent = opt.label;
-      if (opt.hours === hours) btn.classList.add('active');
+      btn.setAttribute('aria-pressed', String(opt.hours === hours));
       btn.addEventListener('click', () => {
         if (hours === opt.hours) return;
         hours = opt.hours;
-        selectorEl.querySelectorAll('button').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
+        selectorEl.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
         loadData();
       });
       selectorEl.appendChild(btn);
     });
 
-    // ── Gradient factory ───────────────────────────────────────────────────────
-    function makeGradient(ctx, canvas, color) {
-      const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
-      const r = Number.parseInt(color.slice(1, 3), 16);
-      const g = Number.parseInt(color.slice(3, 5), 16);
-      const b = Number.parseInt(color.slice(5, 7), 16);
-      grad.addColorStop(0,   `rgba(${r},${g},${b},0.35)`);
-      grad.addColorStop(0.6, `rgba(${r},${g},${b},0.08)`);
-      grad.addColorStop(1,   `rgba(${r},${g},${b},0)`);
-      return grad;
+    // ── Cube: the battery level fills it from the bottom ───────────────────
+    function setCube(capacity) {
+      const h = 60 * (1 - Math.max(0, Math.min(100, capacity)) / 100);
+      const p = pts => pts.map(([x, y]) => `${x},${y}`).join(' ');
+      document.getElementById('fill-left').setAttribute('points', p([[10, 35 + h], [60, 60 + h], [60, 120], [10, 95]]));
+      document.getElementById('fill-right').setAttribute('points', p([[60, 60 + h], [110, 35 + h], [110, 95], [60, 120]]));
+      document.getElementById('fill-top').setAttribute('points', p([[60, 10 + h], [110, 35 + h], [60, 60 + h], [10, 35 + h]]));
     }
 
-    // ── Turn segments into Chart.js datasets ───────────────────────────────────
-    function buildDatasets(records, threshold, canvasEl, ctx2d) {
-      return buildSegments(records, threshold).map((seg) => {
-        const isOffline = seg.offline;
-        const grad = isOffline ? 'transparent' : makeGradient(ctx2d, canvasEl, seg.color);
-        return {
-          data:                      seg.points,
-          borderColor:               seg.color,
-          backgroundColor:           grad,
-          borderWidth:               isOffline ? 1.5 : 2.5,
-          borderDash:                isOffline ? [5, 5] : [],
-          tension:                   isOffline ? 0 : 0.4,
-          fill:                      !isOffline,
-          pointRadius:               0,
-          pointHoverRadius:          isOffline ? 0 : 6,
-          pointHoverBackgroundColor: seg.color,
-          pointHoverBorderColor:     '#0f1117',
-          pointHoverBorderWidth:     2,
-          spanGaps:                  false,
-          clip:                      false,
-          parsing:                   false,
-        };
+    // ── Reading & summary ──────────────────────────────────────────────────
+    const fmtTime = ts => new Date(ts).toLocaleString([], hours > 24
+      ? { weekday: 'short', hour: '2-digit', minute: '2-digit' }
+      : { hour: '2-digit', minute: '2-digit' });
+
+    function renderReading(s) {
+      const last  = s.latest;
+      const color = segmentColor(last.status, last.capacity, threshold);
+      document.getElementById('reading').hidden = false;
+      document.getElementById('level').textContent = `${last.capacity}%`;
+      document.querySelector('#status-line .swatch').style.background = color;
+      const label = STATUS_LABEL[last.status] ?? last.status;
+      const low = last.capacity < threshold && last.status !== 'Charging';
+      document.getElementById('status-text').textContent = low ? 'Low battery' : label;
+      setCube(last.capacity);
+
+      document.getElementById('s-min').innerHTML = `${s.min.capacity}%<small>${fmtTime(s.min.timestamp)}</small>`;
+      document.getElementById('s-max').innerHTML = `${s.max.capacity}%<small>${fmtTime(s.max.timestamp)}</small>`;
+      document.getElementById('s-low').textContent = formatDuration(s.lowMs);
+      document.getElementById('s-off').innerHTML = s.gaps
+        ? `${formatDuration(s.offlineMs)}<small>${s.gaps} ${s.gaps === 1 ? 'gap' : 'gaps'}</small>`
+        : 'None';
+
+      canvasEl.setAttribute('aria-label',
+        `Battery level over the last ${hours} hours. Now ${last.capacity}%, ${label}. ` +
+        `Lowest ${s.min.capacity}%, highest ${s.max.capacity}%.`);
+    }
+
+    // ── Datasets ───────────────────────────────────────────────────────────
+    function buildDatasets(records, range) {
+      const data = buildSegments(records, threshold).map(seg => ({
+        data:                      seg.offline ? seg.points : smoothSteps(seg.points),
+        borderColor:               seg.color,
+        borderWidth:               seg.offline ? 1 : 2,
+        borderDash:                seg.offline ? [4, 4] : [],
+        cubicInterpolationMode:    'monotone',
+        tension:                   seg.offline ? 0 : 0.3,
+        fill:                      false,
+        pointRadius:               0,
+        pointHitRadius:            seg.offline ? 0 : 8,
+        pointHoverRadius:          seg.offline ? 0 : 5,
+        pointHoverBackgroundColor: seg.color,
+        pointHoverBorderColor:     '#111111',
+        pointHoverBorderWidth:     2,
+        clip:                      false,
+        parsing:                   false,
+        offline:                   seg.offline,
+      }));
+      // Dashed reference line at the low-battery threshold.
+      data.push({
+        data:        [{ x: range.min, y: threshold }, { x: range.max, y: threshold }],
+        borderColor: 'rgba(255,107,87,0.45)',
+        borderWidth: 1,
+        borderDash:  [2, 4],
+        pointRadius: 0,
+        pointHitRadius: 0,
+        parsing:     false,
+        reference:   true,
       });
+      return data;
     }
 
-    // ── Format tick labels ─────────────────────────────────────────────────────
-    function tickHour(value) {
-      return new Date(value).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    }
-
-    function tickDay(value) {
-      return new Date(value).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    }
-
-    // Closes over the module-scoped `hours` variable (read at call time, not at definition time)
-    function tickWeek(value) {
-      if (hours === 720) {
-        return new Date(value).toLocaleDateString([], { month: 'short', day: 'numeric' });
-      }
-      return new Date(value).toLocaleDateString([], { weekday: 'short', day: 'numeric' });
-    }
-
-    const AXIS_CONFIG = {
-        1: { unit: 'hour',   stepSize: 1,  autoSkip: true,  maxTicksLimit: 8,  callback: tickHour },
-       12: { unit: 'hour',   stepSize: 2,  autoSkip: true,  maxTicksLimit: 8,  callback: tickHour },
-       24: { unit: 'hour',   stepSize: 4,  autoSkip: true,  maxTicksLimit: 8,  callback: tickDay  },
-      168: { unit: 'day',    stepSize: 1,  autoSkip: false, maxTicksLimit: 10, callback: tickWeek },
-      360: { unit: 'day',    stepSize: 2,  autoSkip: false, maxTicksLimit: 10, callback: tickWeek },
-      720: { unit: 'day',    stepSize: 5,  autoSkip: false, maxTicksLimit: 10, callback: tickWeek },
+    // ── Crosshair: a vertical hairline at the hovered reading ──────────────
+    const crosshair = {
+      id: 'crosshair',
+      afterDatasetsDraw(c) {
+        const active = c.tooltip?.getActiveElements?.() ?? [];
+        if (!active.length) return;
+        const x = active[0].element.x;
+        const { top, bottom } = c.chartArea;
+        const ctx = c.ctx;
+        ctx.save();
+        ctx.strokeStyle = 'rgba(249,249,249,0.25)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(x, top);
+        ctx.lineTo(x, bottom);
+        ctx.stroke();
+        ctx.restore();
+      },
     };
 
-    // ── Chart instance ─────────────────────────────────────────────────────────
-    let chart     = null;
-    let threshold = 30;
+    // ── Axis ticks ─────────────────────────────────────────────────────────
+    const tickTime = v => new Date(v).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const tickDay  = v => new Date(v).toLocaleDateString([], hours >= 720
+      ? { month: 'short', day: 'numeric' }
+      : { weekday: 'short', day: 'numeric' });
+    // Two days of hours repeat every label, so each tick names its weekday.
+    const tickMix  = v => new Date(v).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' });
 
-    const canvasEl  = document.getElementById('battery-chart');
-    const ctx2d     = canvasEl.getContext('2d');
-    const emptyEl   = document.getElementById('empty-state');
-    const badgeEl   = document.getElementById('status-badge');
-    const refreshEl = document.getElementById('refresh-indicator');
+    const AXIS_CONFIG = {
+        1: { unit: 'minute', callback: tickTime },
+       12: { unit: 'hour',   callback: tickTime },
+       24: { unit: 'hour',   callback: tickTime },
+       48: { unit: 'hour',   callback: tickMix  },
+      168: { unit: 'day',    callback: tickDay  },
+      360: { unit: 'day',    callback: tickDay  },
+      720: { unit: 'day',    callback: tickDay  },
+    };
 
-    function updateStatusBadge(records) {
-      if (!records.length) {
-        badgeEl.classList.remove('visible');
-        return;
-      }
-      const last  = records[records.length - 1];
-      const color = segmentColor(last.status, last.capacity, threshold);
-      badgeEl.style.background = color;
-      badgeEl.textContent      = `${last.capacity}% · ${last.status}`;
-      badgeEl.classList.add('visible');
-    }
+    // ── Chart ──────────────────────────────────────────────────────────────
+    const canvasEl = document.getElementById('battery-chart');
+    const ctx2d    = canvasEl.getContext('2d');
+    const emptyEl  = document.getElementById('empty-state');
 
     function renderChart(records) {
-      const cfg = AXIS_CONFIG[hours] ?? AXIS_CONFIG[24];
-      const datasets = buildDatasets(records, threshold, canvasEl, ctx2d);
-      const range    = timeWindow(hours, Date.now());
+      const cfg   = AXIS_CONFIG[hours] ?? AXIS_CONFIG[24];
+      const range = timeWindow(hours, Date.now());
 
       const chartConfig = {
         type: 'line',
-        data: { datasets },
+        data: { datasets: buildDatasets(records, range) },
+        plugins: [crosshair],
         options: {
           responsive:          true,
           maintainAspectRatio: false,
-          animation: {
-            duration: chart ? 0 : 1200,
-            easing:   'easeInOutCubic',
-          },
-          interaction: {
-            mode:      'nearest',
-            axis:      'x',
-            intersect: false,
-          },
+          animation: { duration: chart || REDUCED_MOTION ? 0 : 900, easing: 'easeOutCubic' },
+          interaction: { mode: 'nearest', axis: 'x', intersect: false },
+          layout: { padding: { top: 8, right: 8 } },
           plugins: {
             legend: { display: false },
             tooltip: {
-              backgroundColor:   'rgba(15, 17, 23, 0.92)',
-              borderColor:       'rgba(255,255,255,0.1)',
-              borderWidth:       1,
-              titleColor:        '#94a3b8',
-              bodyColor:         '#f1f5f9',
-              padding:           10,
-              displayColors:     false,
+              backgroundColor: '#2b2b2b',
+              borderColor:     '#565656',
+              borderWidth:     1,
+              cornerRadius:    4,
+              padding:         12,
+              caretSize:       0,
+              titleColor:      '#9c9c9c',
+              titleFont:       { ...FONT, weight: 500 },
+              bodyColor:       '#f9f9f9',
+              bodyFont:        { ...FONT, size: 16 },
+              displayColors:   true,
+              boxWidth:        8,
+              boxHeight:       8,
+              boxPadding:      6,
               // Segments share their boundary points, so several datasets can
-              // match one instant: keep only the first item for each x.
-              // (Chart.js reads filter here, not under callbacks.)
+              // match one instant: keep only the first item for each x, and
+              // never the threshold or offline lines.
               filter(item, index, items) {
-                if (item.parsed.y === null) return false;
-                return items.findIndex(o => o.parsed.x === item.parsed.x) === index;
+                if (item.dataset.reference || item.dataset.offline) return false;
+                return items.findIndex(o => !o.dataset.reference && !o.dataset.offline
+                  && o.parsed.x === item.parsed.x) === index;
               },
               callbacks: {
                 title(items) {
                   if (!items.length) return '';
-                  const d = new Date(items[0].parsed.x);
-                  return d.toLocaleString([], {
-                    weekday: 'short',
-                    month:   'short',
-                    day:     'numeric',
-                    hour:    '2-digit',
-                    minute:  '2-digit',
+                  return new Date(items[0].parsed.x).toLocaleString([], {
+                    weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit',
                   });
                 },
                 label(item) {
-                  if (item.parsed.y === null) return null;
-                  const ts  = new Date(item.parsed.x).getTime();
-                  const rec = window.__records__.find(
-                    r => Math.abs(new Date(r.timestamp).getTime() - ts) < 1000
-                  );
-                  const status = rec ? rec.status : '';
-                  return `${item.parsed.y}%  ·  ${status}`;
+                  const rec = byTime.get(item.parsed.x);
+                  const status = rec ? (STATUS_LABEL[rec.status] ?? rec.status) : '';
+                  return `${item.parsed.y}%   ${status}`;
+                },
+                labelColor(item) {
+                  const c = item.dataset.borderColor;
+                  return { borderColor: c, backgroundColor: c, borderWidth: 0, borderRadius: 1 };
                 },
               },
             },
           },
           scales: {
             x: {
-              type:    'time',
-              min:     range.min,
-              max:     range.max,
-              time:    { tooltipFormat: 'PPpp', unit: cfg.unit, stepSize: cfg.stepSize },
-              grid:    { color: 'rgba(255,255,255,0.06)', drawBorder: false },
-              border:  { display: false },
-              ticks: {
-                color:         '#64748b',
-                maxRotation:   0,
-                autoSkip:      cfg.autoSkip,
-                maxTicksLimit: cfg.maxTicksLimit,
-                callback:      cfg.callback,
-                font:          { size: 11, family: 'system-ui, -apple-system, sans-serif' },
-              },
+              type:   'time',
+              min:    range.min,
+              max:    range.max,
+              time:   { unit: cfg.unit },
+              grid:   { display: false },
+              border: { color: '#2b2b2b' },
+              ticks:  { color: '#9c9c9c', maxRotation: 0, autoSkip: true, maxTicksLimit: Math.max(3, Math.floor(canvasEl.parentElement.clientWidth / 130)), callback: cfg.callback, font: FONT },
             },
             y: {
-              min:  0,
-              max:  100,
-              grid: { color: 'rgba(255,255,255,0.07)', drawBorder: false },
+              min: 0,
+              max: 100,
+              position: 'right',
+              grid:   { color: '#1f1f1f' },
               border: { display: false },
-              ticks: {
-                color:    '#64748b',
-                stepSize: 20,
-                callback: v => `${v}%`,
-                font:     { size: 11, family: 'system-ui, -apple-system, sans-serif' },
-              },
+              ticks:  { color: '#9c9c9c', stepSize: 25, callback: v => `${v}%`, font: FONT, padding: 8 },
             },
           },
         },
@@ -401,42 +528,59 @@
       }
     }
 
-    // ── Fetch & render ─────────────────────────────────────────────────────────
+    function showEmpty(title, body) {
+      document.getElementById('empty-title').textContent = title;
+      if (body) document.getElementById('empty-body').textContent = body;
+      emptyEl.classList.add('visible');
+      canvasEl.style.display = 'none';
+    }
+
+    // ── Fetch & render ─────────────────────────────────────────────────────
+    const updatedEl = document.getElementById('updated');
+    const liveDot   = document.getElementById('live-dot');
+
     async function loadData() {
-      refreshEl.classList.add('active');
       try {
         const res  = await fetch(`/data?hours=${hours}`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const json = await res.json();
 
-        threshold          = json.threshold ?? 30;
-        const records      = json.records   ?? [];
-        window.__records__ = records;
+        threshold     = json.threshold ?? 30;
+        const records = json.records   ?? [];
+        byTime = new Map(records.map(r => [new Date(r.timestamp).getTime(), r]));
+
+        document.getElementById('legend-low').textContent  = `Below ${threshold}%`;
+        document.getElementById('s-low-label').textContent = `Below ${threshold}%`;
+        liveDot.classList.remove('stale');
+        updatedEl.textContent = `Updated ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
 
         if (!records.length) {
-          emptyEl.classList.add('visible');
-          canvasEl.style.display = 'none';
-          badgeEl.classList.remove('visible');
+          document.getElementById('reading').hidden = true;
+          showEmpty('No readings in this window',
+            'Start the collector with battery-collect, or pick a longer window above.');
           return;
         }
 
         emptyEl.classList.remove('visible');
         canvasEl.style.display = '';
-
-        updateStatusBadge(records);
+        renderReading(summarize(records, threshold));
         renderChart(records);
-
       } catch (err) {
         console.error('Failed to load battery data:', err);
-      } finally {
-        refreshEl.classList.remove('active');
+        liveDot.classList.add('stale');
+        updatedEl.textContent = 'Server not responding';
+        if (!chart) {
+          showEmpty('Can’t reach the battery server',
+            'Run battery-graph again in your terminal, then reload this page.');
+        }
       }
     }
 
-    // ── Boot ───────────────────────────────────────────────────────────────────
+    // ── Boot ───────────────────────────────────────────────────────────────
     loadData();
     setInterval(loadData, 60_000);
 
-    // ── Shutdown beacon ────────────────────────────────────────────────────────
+    // ── Shutdown beacon ────────────────────────────────────────────────────
     window.addEventListener('pagehide', () => {
       navigator.sendBeacon('/shutdown');
     });
