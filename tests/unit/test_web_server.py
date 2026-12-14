@@ -55,6 +55,17 @@ def get(port: int, path: str):
         return exc.code, exc.headers, exc.read()
 
 
+def post(port: int, path: str):
+    """Make a body-less POST request (as navigator.sendBeacon does) and return (status, headers, body_bytes)."""
+    url = f"http://localhost:{port}{path}"
+    req = urllib.request.Request(url, data=b"", method="POST")
+    try:
+        with urllib.request.urlopen(req) as resp:
+            return resp.status, resp.headers, resp.read()
+    except urllib.error.HTTPError as exc:
+        return exc.code, exc.headers, exc.read()
+
+
 # ---------------------------------------------------------------------------
 # Tests
 # ---------------------------------------------------------------------------
@@ -135,6 +146,20 @@ class TestShutdownRoute:
             assert stop_event.is_set()
         finally:
             server.shutdown()
+
+    def test_post_shutdown_returns_200_and_sets_stop_event(self, server_and_port) -> None:
+        """POST /shutdown (sent by navigator.sendBeacon on pagehide) stops the server."""
+        _, port, stop_event = server_and_port
+        status, _, _ = post(port, "/shutdown")
+        assert status == 200
+        assert stop_event.is_set()
+
+    def test_post_to_other_path_is_rejected_without_stopping(self, server_and_port) -> None:
+        """POST to any path other than /shutdown returns an error and leaves the server running."""
+        _, port, stop_event = server_and_port
+        status, _, _ = post(port, "/data")
+        assert status in (404, 405)
+        assert not stop_event.is_set()
 
 
 class TestUnknownRoute:

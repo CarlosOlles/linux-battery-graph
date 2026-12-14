@@ -26,6 +26,16 @@ class BatteryRequestHandler(BaseHTTPRequestHandler):
             self.send_response(404)
             self.end_headers()
 
+    def do_POST(self) -> None:
+        # navigator.sendBeacon (fired by the page on pagehide) always sends POST.
+        if urlparse(self.path).path == "/shutdown":
+            self._serve_shutdown()
+        else:
+            self.send_response(405)
+            self.send_header("Allow", "GET")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
     def _serve_static(self, name: str, content_type: str) -> None:
         content = importlib.resources.files("battery_graph.web").joinpath(name).read_bytes()
         self.send_response(200)

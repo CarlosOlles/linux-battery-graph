@@ -42,7 +42,7 @@ The board is then available at <http://localhost:8095>. This command has not bee
 ## Task List
 
 ### Phase 1: Server
-- [ ] Task 1: Stop the server when the browser tab closes
+- [x] Task 1: Stop the server when the browser tab closes
 - [ ] Task 2: Remove the wildcard CORS header from the data endpoint (after Task 1: same files)
 
 ### Checkpoint: Server
@@ -62,12 +62,12 @@ The board is then available at <http://localhost:8095>. This command has not bee
 | Risk | Impact | Mitigation |
 | --- | --- | --- |
 | The latest Chart.js or date-fns adapter breaks the time axis | Medium | Pin the versions that render correctly; check the page in a browser |
-| Once Task 1 is done, reloading the page also fires `pagehide`, stops the server, and the reloaded page fails to load | Medium | Decide the expected behaviour before Task 1 starts (see Open Questions) |
+| Once Task 1 is done, reloading the page also fires `pagehide`, stops the server, and the reloaded page fails to load | Medium | Decided: accepted. A reload stops the server, and the README lists it under Known limitations |
 | Manual checks need a Linux laptop with `BAT0` | Low | Unit tests cover the HTTP behaviour; manual checks run on Linux |
 
 ## Open Questions
 
-- Should a page reload stop the server? Once `/shutdown` accepts POST, `pagehide` also fires on reload. Options: accept it and document that the page cannot be reloaded, or have the server wait a few seconds before stopping and cancel the shutdown if the page requests `/` or `/data` again.
+- ~~Should a page reload stop the server?~~ Resolved on 2026-12-14: yes, the server stops at once on any `pagehide`, reload included. No grace period; the README documents that a reload stops the server.
 
 ## SonarCloud tickets
 
