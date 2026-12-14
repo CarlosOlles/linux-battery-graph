@@ -386,6 +386,13 @@
               bodyColor:         '#f1f5f9',
               padding:           10,
               displayColors:     false,
+              // Segments share their boundary points, so several datasets can
+              // match one instant: keep only the first item for each x.
+              // (Chart.js reads filter here, not under callbacks.)
+              filter(item, index, items) {
+                if (item.parsed.y === null) return false;
+                return items.findIndex(o => o.parsed.x === item.parsed.x) === index;
+              },
               callbacks: {
                 title(items) {
                   if (!items.length) return '';
@@ -406,9 +413,6 @@
                   );
                   const status = rec ? rec.status : '';
                   return `${item.parsed.y}%  ·  ${status}`;
-                },
-                filter(item) {
-                  return item.parsed.y !== null;
                 },
               },
             },
