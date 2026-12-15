@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="color-scheme" content="dark" />
   <title>Battery Monitor</title>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
+  <script src="/vendor/chart.umd.min.js"></script>
+  <script src="/vendor/chartjs-adapter-date-fns.bundle.min.js"></script>
   <script src="/chart-logic.js"></script>
   <style>
     :root {
@@ -568,10 +568,10 @@
       } catch (err) {
         console.error('Failed to load battery data:', err);
         liveDot.classList.add('stale');
-        updatedEl.textContent = 'Server not responding';
+        updatedEl.textContent = 'Couldn’t load the latest readings';
         if (!chart) {
-          showEmpty('Can’t reach the battery server',
-            'Run battery-graph again in your terminal, then reload this page.');
+          showEmpty('Couldn’t load battery data',
+            'The battery log could not be read. It will be tried again in a minute.');
         }
       }
     }
@@ -579,11 +579,6 @@
     // ── Boot ───────────────────────────────────────────────────────────────
     loadData();
     setInterval(loadData, 60_000);
-
-    // ── Shutdown beacon ────────────────────────────────────────────────────
-    window.addEventListener('pagehide', () => {
-      navigator.sendBeacon('/shutdown');
-    });
   </script>
 </body>
 </html>

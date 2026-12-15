@@ -32,3 +32,8 @@ battery_logs/
 
 # Tasks.md board configuration (local only)
 tasks/config/
+
+# Backlog orchestrator run artifacts
+tasks/orchestration/ledger.md
+tasks/orchestration/driver-logs/
+tasks/orchestration/archive/

@@ -38,6 +38,7 @@ The board is then available at <http://localhost:8095>. This command has not bee
 
 - **The window reuses the existing page.** A `QWebEngineView` (PyQt5 + `PyQtWebEngine`) shows `index.html` and `chart-logic.js` as they are, so the look, the seven time windows and the JS tests carry over. A native Qt/matplotlib rewrite was rejected: it would mean rebuilding the whole interface.
 - **Data reaches the page through a custom URL scheme, not QWebChannel.** A `QWebEngineUrlSchemeHandler` for `battery://app/` answers `/`, the scripts and `/data`. The page's `fetch('/data?hours=…')` keeps working unchanged, and nothing listens on a port, so no other process or website can read the battery history.
+- **Qt 5.15 cannot `fetch()` a custom scheme** (`QWebEngineUrlScheme.FetchApiAllowed` arrived in Qt 6.6). Decided on 2026-12-15 (Task 6): a script injected only into the app's own profile, main frame, sends `fetch()` to `battery:` URLs through `XMLHttpRequest`, so `index.html` stays unchanged. Drop it when moving to PyQt6.
 - **The routing moves into a Qt-free module (`routes.py`) first.** The HTTP server and the scheme handler share it during the migration, so `battery-graph` works at every step, and the logic stays testable without Qt.
 - **Chart.js and the date-fns adapter are vendored** at pinned versions inside the package. The executable must work offline and must not run code fetched at start-up. This reverses the earlier decision to keep third-party files out of the repository.
 - **Distribution is an AppImage built from a PyInstaller `--onedir` bundle**, in a pinned container so the glibc baseline is known. The collector (`battery-collect`) stays a pip-installed command run by the systemd user service; see Open Questions.
@@ -52,27 +53,30 @@ The board is then available at <http://localhost:8095>. This command has not bee
 - ~~Task 3: Pin CDN scripts with Subresource Integrity~~ (dropped: superseded by Task 5)
 
 ### Phase 1: Foundation (the web server still works after each task)
-- [ ] Task 4: Move the request routing into a Qt-free module
-- [ ] Task 5: Bundle Chart.js and the date-fns adapter with the package (after Task 4)
-- [ ] Task 6: Serve the graph page through a custom Qt WebEngine URL scheme (after Task 4; can run in parallel with Task 5, different files)
+- [x] Task 4: Move the request routing into a Qt-free module
+- [x] Task 5: Bundle Chart.js and the date-fns adapter with the package (after Task 4)
+- [x] Task 6: Serve the graph page through a custom Qt WebEngine URL scheme (after Task 4; can run in parallel with Task 5, different files)
 
 ### Checkpoint: Foundation
-- [ ] `make test` and `make test-js` pass
-- [ ] Manual check on Linux: `battery-graph` still works in the browser, offline
+- [x] `make test` and `make test-js` pass (on Windows; not yet on Linux)
+- ~~Manual check on Linux: `battery-graph` still works in the browser, offline~~ (superseded: Task 8 removed the browser path; checked on Windows during Task 5)
 
 ### Phase 2: Desktop window
-- [ ] Task 7: Open the graph in a desktop window instead of the browser (after Tasks 5 and 6)
-- [ ] Task 8: Remove the HTTP server (after Task 7)
+- [x] Task 7: Open the graph in a desktop window instead of the browser (after Tasks 5 and 6)
+- [x] Task 8: Remove the HTTP server (after Task 7)
 
 ### Checkpoint: Desktop window
-- [ ] `make test` and `make test-js` pass
-- [ ] Manual check on Linux: `battery-graph` opens a window, no port is open, closing the window exits with code 0
-- [ ] Review with the user before packaging
+- [x] `make test` and `make test-js` pass (on Windows; not yet on Linux)
+- [ ] Manual check on Linux: `battery-graph` opens a window, no port is open, closing the window exits with code 0 (done on Windows only; on hold, see Phase 3)
+- [x] Review with the user before packaging (2026-12-15: the owner put packaging on hold, see Phase 3)
 
 ### Phase 3: Packaging
+
+**On hold since 2026-12-15.** The owner has no Linux machine for several months. Tasks 9-11 and the Linux manual checks stay in TODO until they can be run in a Linux virtual machine. Development happens on Windows, where PyInstaller and AppImage builds for Linux cannot be made or tested.
+
 - [ ] Task 9: Build a standalone bundle with PyInstaller (after Task 7; can run in parallel with Task 8; highest risk, start early)
 - [ ] Task 10: Package the bundle as an AppImage (after Task 9)
-- [ ] Task 11: Update the README for the desktop executable (after Tasks 8 and 10)
+- [ ] Task 11: Update the README for the desktop executable (after Tasks 8 and 10; the desktop-window part was done on 2026-12-15, the AppImage part remains)
 
 ### Checkpoint: Complete
 - [ ] The AppImage runs on two distributions with no Python installed
@@ -105,3 +109,12 @@ The board is then available at <http://localhost:8095>. This command has not bee
 | --- | --- | --- | --- |
 | [SQ-001](board/Done/SQ-001-web-index-html.md) | `src/battery_graph/web/index.html` | 3 × javascript:S7773 | Done |
 | [SQ-002](board/Done/SQ-002-pyproject-toml.md) | `pyproject.toml` | 1 × text:S8565 | Done (accepted risk) |
+
+## Status
+
+- Task 4 (Done): request routing for `/`, `/chart-logic.js` and `/data` moved into the Qt-free `battery_graph.visualizer.routes` (`route()` returns a `Response`); `web_server.py` delegates to it and keeps only `/shutdown` and HTTP headers. 17 new unit tests; full suite 138 passed.
+- Task 5 (Done): Chart.js 4.6.3 and chartjs-adapter-date-fns 3.0.0 vendored byte-identical into `src/battery_graph/web/vendor/` (versions, sources, SHA-256 and update steps in `vendor/README.md`; licences in `NOTICE`); `index.html` has no CDN URL and `routes.py` serves the two files. Supersedes Task 3 (SRI). Wheel inclusion relies on Task 6's `package-data` line.
+- Task 6 (Done): new `battery_graph.desktop.scheme` serves the page through a `battery://app/` Qt WebEngine scheme backed by `routes.py` (no port). Qt 5.15 blocks `fetch()` on custom schemes, so a profile script sends same-origin `fetch()` through XHR. `PyQtWebEngine` is added to the dependencies. 20 new tests (headless; native platform on Windows); full suite 167 passed on Windows; Linux run not done (WSL lacks python3-venv).
+- Task 7 (Done): `battery-graph` opens its own Qt window ("Battery graph", `battery_graph.desktop.window`) showing `battery://app/`; no server, no browser, no listening port. Closing the window or pressing Ctrl-C exits 0; `--no-web` keeps the matplotlib graph. `index.html` loses the shutdown beacon and its server error texts. 6 new Python tests and 3 JS checks; full suite 173 passed and JS 23/23 on Windows, and a real run with demo data drew and exited 0. The Linux manual check has not been run.
+- Task 8 (Done): the local HTTP server is gone: `visualizer/web_server.py` and its tests are deleted, nothing in `src/` mentions `localhost`, `/shutdown` or CORS headers, and the Task 2 CORS finding is superseded. Routing coverage stays in `test_routes.py`. The `--no-web` deprecation warning now points to the desktop window. Full suite 163 passed (10 server tests removed), JS 23/23 on Windows; the Linux manual check has not been run.
+- README (2026-12-15): rewritten for the desktop window, with screenshots retaken from the window on Windows; tasks 9-11 put on hold until a Linux VM is available.

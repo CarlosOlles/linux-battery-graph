@@ -3,3 +3,19 @@ Copyright 2026 Carlos Ollés
 
 This product includes software developed by Carlos Ollés
 (https://github.com/CarlosOlles/linux-battery-graph).
+
+Third-party software bundled in src/battery_graph/web/vendor/
+(versions, sources and checksums in src/battery_graph/web/vendor/README.md):
+
+- Chart.js 4.6.3 (https://www.chartjs.org)
+  Copyright (c) 2014-2024 Chart.js Contributors. MIT License.
+  The chart.umd.min.js build includes @kurkle/color
+  (https://github.com/kurkle/color), Copyright (c) Jukka Kurkela, MIT License.
+- chartjs-adapter-date-fns 3.0.0 (https://github.com/chartjs/chartjs-adapter-date-fns)
+  Copyright (c) 2019 Chart.js Contributors. MIT License.
+  The .bundle build includes date-fns 2.x (https://date-fns.org),
+  Copyright (c) Sasha Koss and Lesha Koss, MIT License.
+
+The full licence texts of Chart.js and chartjs-adapter-date-fns are in
+src/battery_graph/web/vendor/LICENSE-chart.js.md and
+src/battery_graph/web/vendor/LICENSE-chartjs-adapter-date-fns.md.

@@ -11,6 +11,7 @@ license-files = ["LICENSE", "NOTICE"]
 dependencies = [
     "matplotlib",
     "PyQt5",
+    "PyQtWebEngine",
 ]
 
 [project.optional-dependencies]
@@ -27,4 +28,4 @@ battery-graph = "battery_graph.visualizer.__main__:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-"battery_graph.web" = ["*"]
+"battery_graph.web" = ["*", "vendor/*"]

@@ -1,5 +1,9 @@
 ## Task 11: Update the README for the desktop executable
 
+**On hold (2026-12-15):** waiting for a Linux test machine. The owner has no Linux system for several months; this task stays in TODO until it can be built and checked in a Linux virtual machine.
+
+**Progress (2026-12-15):** the README already describes the desktop window (screenshots retaken from the window, server, port, browser and CDN wording removed, test count 163, a "Pending work" section). What remains is the AppImage part: download, `chmod +x`, run, oldest supported distribution, and `make bundle` / `make appimage` once they exist.
+
 **Description:** Once the server is gone (Task 8) and the AppImage exists (Task 10), the README describes a tool that no longer exists: a local HTTP server, a browser tab, a CDN that needs internet access, and "Closing the browser tab stops the server". Rewrite the affected sections for the desktop window and the AppImage, and update the screenshots if the window frame changes how they look.
 
 **Acceptance criteria:**
