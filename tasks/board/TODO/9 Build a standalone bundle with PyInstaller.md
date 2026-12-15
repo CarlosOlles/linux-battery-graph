@@ -1,5 +1,7 @@
 ## Task 9: Build a standalone bundle with PyInstaller
 
+**On hold (2026-12-15):** waiting for a Linux test machine. The owner has no Linux system for several months; this task stays in TODO until it can be built and checked in a Linux virtual machine.
+
 **Description:** Freeze `battery-graph` into a self-contained folder (PyInstaller `--onedir`) that runs on a Linux machine with no Python and no pip packages installed. Qt WebEngine is the hard part: the bundle must include `QtWebEngineProcess`, its `resources/*.pak` files, `icudtl.dat` and the locales, plus the package's `web` folder (with the vendored scripts from Task 5), so that `importlib.resources` finds `index.html` when frozen. Keep the build in a checked-in `.spec` file and a `make bundle` target. This task carries the highest risk of the migration, so it starts as soon as the window exists (Task 7), in parallel with Task 8.
 
 **Acceptance criteria:**

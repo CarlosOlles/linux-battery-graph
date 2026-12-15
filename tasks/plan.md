@@ -59,7 +59,7 @@ The board is then available at <http://localhost:8095>. This command has not bee
 
 ### Checkpoint: Foundation
 - [x] `make test` and `make test-js` pass (on Windows; not yet on Linux)
-- [ ] Manual check on Linux: `battery-graph` still works in the browser, offline
+- ~~Manual check on Linux: `battery-graph` still works in the browser, offline~~ (superseded: Task 8 removed the browser path; checked on Windows during Task 5)
 
 ### Phase 2: Desktop window
 - [x] Task 7: Open the graph in a desktop window instead of the browser (after Tasks 5 and 6)
@@ -67,13 +67,16 @@ The board is then available at <http://localhost:8095>. This command has not bee
 
 ### Checkpoint: Desktop window
 - [x] `make test` and `make test-js` pass (on Windows; not yet on Linux)
-- [ ] Manual check on Linux: `battery-graph` opens a window, no port is open, closing the window exits with code 0
-- [ ] Review with the user before packaging
+- [ ] Manual check on Linux: `battery-graph` opens a window, no port is open, closing the window exits with code 0 (done on Windows only; on hold, see Phase 3)
+- [x] Review with the user before packaging (2026-12-15: the owner put packaging on hold, see Phase 3)
 
 ### Phase 3: Packaging
+
+**On hold since 2026-12-15.** The owner has no Linux machine for several months. Tasks 9-11 and the Linux manual checks stay in TODO until they can be run in a Linux virtual machine. Development happens on Windows, where PyInstaller and AppImage builds for Linux cannot be made or tested.
+
 - [ ] Task 9: Build a standalone bundle with PyInstaller (after Task 7; can run in parallel with Task 8; highest risk, start early)
 - [ ] Task 10: Package the bundle as an AppImage (after Task 9)
-- [ ] Task 11: Update the README for the desktop executable (after Tasks 8 and 10)
+- [ ] Task 11: Update the README for the desktop executable (after Tasks 8 and 10; the desktop-window part was done on 2026-12-15, the AppImage part remains)
 
 ### Checkpoint: Complete
 - [ ] The AppImage runs on two distributions with no Python installed
@@ -114,3 +117,4 @@ The board is then available at <http://localhost:8095>. This command has not bee
 - Task 6 (Done): new `battery_graph.desktop.scheme` serves the page through a `battery://app/` Qt WebEngine scheme backed by `routes.py` (no port). Qt 5.15 blocks `fetch()` on custom schemes, so a profile script sends same-origin `fetch()` through XHR. `PyQtWebEngine` is added to the dependencies. 20 new tests (headless; native platform on Windows); full suite 167 passed on Windows; Linux run not done (WSL lacks python3-venv).
 - Task 7 (Done): `battery-graph` opens its own Qt window ("Battery graph", `battery_graph.desktop.window`) showing `battery://app/`; no server, no browser, no listening port. Closing the window or pressing Ctrl-C exits 0; `--no-web` keeps the matplotlib graph. `index.html` loses the shutdown beacon and its server error texts. 6 new Python tests and 3 JS checks; full suite 173 passed and JS 23/23 on Windows, and a real run with demo data drew and exited 0. The Linux manual check has not been run.
 - Task 8 (Done): the local HTTP server is gone: `visualizer/web_server.py` and its tests are deleted, nothing in `src/` mentions `localhost`, `/shutdown` or CORS headers, and the Task 2 CORS finding is superseded. Routing coverage stays in `test_routes.py`. The `--no-web` deprecation warning now points to the desktop window. Full suite 163 passed (10 server tests removed), JS 23/23 on Windows; the Linux manual check has not been run.
+- README (2026-12-15): rewritten for the desktop window, with screenshots retaken from the window on Windows; tasks 9-11 put on hold until a Linux VM is available.
