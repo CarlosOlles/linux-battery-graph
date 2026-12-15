@@ -74,7 +74,7 @@ It runs until you press Ctrl-C and logs one line per sample:
 battery-graph         # or: make graph
 ```
 
-The command prints the local URL (`http://localhost:<port>/`) and opens it in your browser. Choose the time window with the buttons on the page. Press **Ctrl-C** in the terminal to stop the server.
+The command prints the local URL (`http://localhost:<port>/`) and opens it in your browser. Choose the time window with the buttons on the page. Closing the browser tab stops the server and the command exits; you can also press **Ctrl-C** in the terminal.
 
 The page loads Chart.js from a CDN, so the browser needs internet access.
 
@@ -161,7 +161,7 @@ timestamp,status,capacity
 
 - Only the first battery (`BAT0`) is read.
 - With the default retention of 7 days, the 15-day and 30-day windows show at most 7 days of data. Raise `retention_days` to keep more history.
-- Closing the browser tab does not stop the server: the page sends its shutdown request as a POST, and the server only answers GET. Stop it with Ctrl-C.
+- Reloading the graph page also stops the server, because the browser fires the same `pagehide` event as when the tab closes. Run `battery-graph` again to reopen the graph.
 
 ## Project structure
 
