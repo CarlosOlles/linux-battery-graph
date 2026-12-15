@@ -14,7 +14,7 @@ import pytest
 from battery_graph.config import Config
 from battery_graph.schema import BatteryRecord
 from battery_graph.visualizer import routes
-from battery_graph.visualizer.routes import Response, route
+from battery_graph.visualizer.routes import NOT_FOUND, Response, route
 
 
 @pytest.fixture()
@@ -62,7 +62,53 @@ class TestStaticRoutes:
     def test_static_routes_do_not_load_data(self, config: Config, loader: MagicMock) -> None:
         route("/", "", config, loader)
         route("/chart-logic.js", "", config, loader)
+        route("/vendor/chart.umd.min.js", "", config, loader)
         loader.load.assert_not_called()
+
+
+class TestVendorRoutes:
+    @pytest.mark.parametrize(
+        ("path", "banner"),
+        [
+            ("/vendor/chart.umd.min.js", b"Chart.js v4.6.3"),
+            ("/vendor/chartjs-adapter-date-fns.bundle.min.js", b"chartjs-adapter-date-fns v3.0.0"),
+        ],
+    )
+    def test_vendored_library_is_served_as_javascript(
+        self, config: Config, loader: MagicMock, path: str, banner: bytes
+    ) -> None:
+        response = route(path, "", config, loader)
+        assert response.status == 200
+        assert response.content_type == "text/javascript"
+        vendor = importlib.resources.files("battery_graph.web").joinpath("vendor")
+        assert response.body == vendor.joinpath(path.rsplit("/", 1)[1]).read_bytes()
+        assert banner in response.body[:200]
+
+    @pytest.mark.parametrize(
+        "path",
+        [
+            "/vendor/",
+            "/vendor/README.md",
+            "/vendor/LICENSE-chart.js.md",
+            "/vendor/chart.umd.min.js.map",
+            "/vendor/../index.html",
+            "/vendor/../../visualizer/routes.py",
+        ],
+    )
+    def test_other_vendor_paths_are_not_found(
+        self, config: Config, loader: MagicMock, path: str
+    ) -> None:
+        assert route(path, "", config, loader) == NOT_FOUND
+
+    def test_index_loads_libraries_from_vendor_not_a_cdn(self) -> None:
+        html = _web_asset("index.html").decode("utf-8")
+        assert "https://" not in html
+        assert "http://" not in html
+        assert '<script src="/vendor/chart.umd.min.js"></script>' in html
+        assert '<script src="/vendor/chartjs-adapter-date-fns.bundle.min.js"></script>' in html
+        assert html.index("/vendor/chart.umd.min.js") < html.index(
+            "/vendor/chartjs-adapter-date-fns.bundle.min.js"
+        )
 
 
 class TestDataRoute:
