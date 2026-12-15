@@ -1,30 +1,20 @@
-import importlib.resources
-import json
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import urlparse
 
 from battery_graph.config import Config
 from battery_graph.visualizer.loader import DataLoader
+from battery_graph.visualizer.routes import Response, route
 
 
 class BatteryRequestHandler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         parsed = urlparse(self.path)
-        path = parsed.path
-        query = parse_qs(parsed.query)
-
-        if path == "/":
-            self._serve_static("index.html", "text/html")
-        elif path == "/chart-logic.js":
-            self._serve_static("chart-logic.js", "text/javascript")
-        elif path == "/data":
-            self._serve_data(query)
-        elif path == "/shutdown":
+        if parsed.path == "/shutdown":
+            # Only the browser tab needs this route, so it is not part of routes.py.
             self._serve_shutdown()
-        else:
-            self.send_response(404)
-            self.end_headers()
+            return
+        self._send(route(parsed.path, parsed.query, self.server.config, self.server.data_loader))
 
     def do_POST(self) -> None:
         # navigator.sendBeacon (fired by the page on pagehide) always sends POST.
@@ -36,43 +26,15 @@ class BatteryRequestHandler(BaseHTTPRequestHandler):
             self.send_header("Content-Length", "0")
             self.end_headers()
 
-    def _serve_static(self, name: str, content_type: str) -> None:
-        content = importlib.resources.files("battery_graph.web").joinpath(name).read_bytes()
-        self.send_response(200)
-        self.send_header("Content-Type", content_type)
-        self.send_header("Content-Length", str(len(content)))
+    def _send(self, response: Response) -> None:
+        self.send_response(response.status)
+        if response.content_type:
+            self.send_header("Content-Type", response.content_type)
+        self.send_header("Content-Length", str(len(response.body)))
+        if response.content_type == "application/json":
+            self.send_header("Access-Control-Allow-Origin", "*")
         self.end_headers()
-        self.wfile.write(content)
-
-    def _serve_data(self, query: dict) -> None:
-        config: Config = self.server.config
-        if "hours" in query:
-            try:
-                hours = int(query["hours"][0])
-            except (ValueError, IndexError):
-                hours = config.default_hours
-        else:
-            hours = config.default_hours
-
-        records = self.server.data_loader.load(hours)
-        payload = {
-            "records": [
-                {
-                    "timestamp": record.timestamp.isoformat(),
-                    "status": record.status,
-                    "capacity": record.capacity,
-                }
-                for record in records
-            ],
-            "threshold": config.low_battery_threshold,
-        }
-        body = json.dumps(payload).encode()
-        self.send_response(200)
-        self.send_header("Content-Type", "application/json")
-        self.send_header("Content-Length", str(len(body)))
-        self.send_header("Access-Control-Allow-Origin", "*")
-        self.end_headers()
-        self.wfile.write(body)
+        self.wfile.write(response.body)
 
     def _serve_shutdown(self) -> None:
         self.send_response(200)
