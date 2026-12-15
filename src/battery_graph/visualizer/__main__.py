@@ -1,12 +1,9 @@
 import argparse
 import sys
-import threading
-import webbrowser
 
 from battery_graph.config import ConfigError, load_config
 from battery_graph.visualizer.loader import DataLoader
 from battery_graph.visualizer.renderer import GraphRenderer
-from battery_graph.visualizer.web_server import start_server
 
 
 def main() -> None:
@@ -20,7 +17,7 @@ def main() -> None:
     parser.add_argument(
         "--no-web",
         action="store_true",
-        help="Use the matplotlib renderer instead of the web-based graph (for headless/CI environments)",
+        help="Use the matplotlib renderer instead of the desktop window (for headless/CI environments)",
     )
     args = parser.parse_args()
 
@@ -35,21 +32,10 @@ def main() -> None:
         renderer.render(records)
         return
 
-    # Web mode
-    stop_event = threading.Event()
-    server, port = start_server(config, stop_event)
-    url = f"http://localhost:{port}/"
-    print(f"Serving at http://localhost:{port}")
-    webbrowser.open(url)
-    print("Press Ctrl-C to stop the server")
-    try:
-        stop_event.wait()
-    except KeyboardInterrupt:
-        pass
-    finally:
-        server.shutdown()
-    sys.exit(0)
+    # Desktop window (Qt WebEngine). Imported here so --no-web never loads Qt.
+    from battery_graph.desktop.window import run
 
+    sys.exit(run(config))
 
 if __name__ == "__main__":
     main()
