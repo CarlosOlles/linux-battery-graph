@@ -2,8 +2,9 @@
 
 Maps a request path and query string to the content the page needs (the HTML
 page, its JavaScript, the vendored chart libraries and the JSON data). It
-imports neither ``http.server`` nor Qt, so the same responses can be served by
-the local HTTP server today and by the desktop window without a server later.
+imports neither ``http.server`` nor Qt: the desktop window serves these
+responses through its custom URL scheme handler, and the routing stays
+testable without a GUI.
 """
 
 import importlib.resources

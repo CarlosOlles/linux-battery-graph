@@ -31,7 +31,7 @@ class GraphRenderer:
     def render(self, records: list[BatteryRecord]) -> None:
         warnings.warn(
             "GraphRenderer is deprecated and will be removed in a future version. "
-            "Use the web-based renderer instead (the default). "
+            "Use the desktop window instead (the default: run battery-graph without --no-web). "
             "Pass --no-web only for headless/CI environments.",
             DeprecationWarning,
             stacklevel=2,

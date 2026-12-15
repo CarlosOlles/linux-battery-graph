@@ -37,5 +37,6 @@ def main() -> None:
 
     sys.exit(run(config))
 
+
 if __name__ == "__main__":
     main()
