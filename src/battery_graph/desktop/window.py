@@ -6,6 +6,8 @@ a port and no browser is opened. Closing the window ends the event loop with
 exit code 0; so does Ctrl-C (SIGINT) in the terminal that started it.
 """
 
+from __future__ import annotations  # "X | None" hints on Python 3.9
+
 import signal
 import sys
 from collections.abc import Sequence

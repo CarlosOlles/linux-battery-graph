@@ -2,7 +2,7 @@
 
 A lightweight Linux tool that logs your laptop's battery level to CSV files and shows its history as an interactive graph in its own desktop window.
 
-**Status:** personal project, version 0.1.0. It works on Linux laptops that expose a single battery at `/sys/class/power_supply/BAT0/`. There is no packaged release; you install it from source. The graph moved from a browser tab to a desktop window in December 2026; that window has so far only been run on Windows with test data, and has not yet been checked on Linux (see [Pending work](#pending-work)).
+**Status:** personal project, version 1.0.0 (see the [changelog](CHANGELOG.md)). It works on Linux laptops that expose a single battery at `/sys/class/power_supply/BAT0/`. You install it from source; there is no standalone executable yet. The desktop window has been checked on Linux only in a container (Debian 12, X11 through Xvfb) with test data, not on a laptop or on Wayland (see [Pending work](#pending-work)).
 
 ![The battery graph window over 24 hours: latest reading, window summary and the level line coloured by state](docs/screenshots/window-24h.png)
 
@@ -46,7 +46,7 @@ These screenshots show the inside of the `battery-graph` window, without the win
 ## Installation
 
 ```bash
-git clone https://github.com/CarlosOlles/linux-battery-graph.git
+git clone --branch v1.0 https://github.com/CarlosOlles/linux-battery-graph.git
 cd linux-battery-graph
 python3 -m venv .venv
 source .venv/bin/activate
@@ -165,7 +165,7 @@ timestamp,status,capacity
 
 - Only the first battery (`BAT0`) is read.
 - With the default retention of 7 days, the 15-day and 30-day windows show at most 7 days of data. Raise `retention_days` to keep more history.
-- The graph window has not been checked on Linux yet (X11 or Wayland); see [Pending work](#pending-work).
+- The graph window has been checked on Linux only under a virtual X11 display, not on a real desktop or on Wayland; see [Pending work](#pending-work).
 - Qt WebEngine 5.15 does not allow `fetch()` on a custom URL scheme (Qt 6.6 added that). The window therefore injects a small script, only into its own page, that sends the page's `fetch()` calls for `battery:` URLs through `XMLHttpRequest`. It can go when the project moves to PyQt6.
 
 ## How the window works
@@ -176,7 +176,7 @@ timestamp,status,capacity
 
 The move from a browser page to a Linux desktop executable is planned in [tasks/plan.md](tasks/plan.md). Tasks 4 to 8 are done. These remain on the [task board](tasks/board/TODO/) and are on hold until they can be tested on Linux, for example in a virtual machine:
 
-- **Linux checks of the window:** open it on X11 and Wayland, confirm that no port is open (`ss -ltnp`), leave it open for a refresh, and check the exit code after closing it and after Ctrl-C.
+- **Linux checks of the window:** open it on a real X11 desktop and on Wayland, and leave it open for a refresh. In a Debian 12 container with Xvfb it already draws the graph, opens no port, and exits with code 0 after closing it and after Ctrl-C.
 - **Task 9, standalone bundle:** freeze `battery-graph` with PyInstaller (`make bundle`) into a folder that runs without Python.
 - **Task 10, AppImage:** wrap that bundle in a single-file `battery-graph-<version>-x86_64.AppImage`, built in a pinned container (`make appimage`).
 - **Task 11, README for the AppImage:** document downloading and running the AppImage and the oldest supported distribution. This README already describes the desktop window.
